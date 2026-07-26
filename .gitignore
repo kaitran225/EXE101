@@ -179,3 +179,4 @@ coverage/
 *.pid
 *.seed
 *.pid.lock
+script/
