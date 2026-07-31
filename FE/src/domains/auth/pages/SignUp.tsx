@@ -28,7 +28,7 @@ export default function SignUp() {
         setError(result.message ?? t('auth.registrationFailed'))
         return
       }
-      navigate('/welcome')
+      navigate(`/check-email?email=${encodeURIComponent(email.trim())}`)
     } catch (err: any) {
       setError(err.message || t('auth.unexpectedError'))
     } finally {

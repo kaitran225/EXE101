@@ -1,8 +1,17 @@
 {
-  "appId": "app.together.mobile",
+  "appId": "com.together.exe",
   "appName": "Together",
   "webDir": "www",
   "server": {
     "androidScheme": "https"
+  },
+  "plugins": {
+    "CapacitorHttp": {
+      "enabled": true
+    },
+    "GoogleAuth": {
+      "serverClientId": "86569125365-696pntgpnum4je6iontfukfq4p8hhh57.apps.googleusercontent.com",
+      "forceCodeForRefreshToken": false
+    }
   }
 }

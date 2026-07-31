@@ -1,4 +1,4 @@
-package app.together.mobile;
+package com.together.exe;
 
 import com.getcapacitor.BridgeActivity;
 

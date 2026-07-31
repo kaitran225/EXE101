@@ -2,9 +2,10 @@ import { useState, useEffect, useRef } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { Badge, Button, Card, ChatInputBar, Modal } from '../../../components/common'
 import { workflowApi } from '../../../api/client'
+import { wsUrl } from '../../../api/config'
+import { StompClient } from '../../../api/websocket'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useTranslation } from '../../../contexts/LanguageContext'
-import { StompClient } from '../../../api/websocket'
 
 type Participant = {
   name: string
@@ -491,10 +492,7 @@ export default function MainMeetingBoard() {
       }
     }).catch(console.error)
 
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsHost = window.location.hostname === 'localhost' ? 'localhost:8881' : window.location.host
-    const wsUrl = `${wsProtocol}//${wsHost}/ws`
-    const client = new StompClient(wsUrl)
+    const client = new StompClient(wsUrl())
     setStompClient(client)
     stompClientRef.current = client
 

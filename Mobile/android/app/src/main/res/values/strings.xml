@@ -2,6 +2,7 @@
 <resources>
     <string name="app_name">Together</string>
     <string name="title_activity_main">Together</string>
-    <string name="package_name">app.together.mobile</string>
-    <string name="custom_url_scheme">app.together.mobile</string>
+    <string name="package_name">com.together.exe</string>
+    <string name="custom_url_scheme">com.together.exe</string>
+    <string name="server_client_id">86569125365-696pntgpnum4je6iontfukfq4p8hhh57.apps.googleusercontent.com</string>
 </resources>

@@ -13,6 +13,7 @@ import {
   ConfirmMail,
   ResetPassword,
   VerifyEmail,
+  CheckEmail,
   Dashboard,
   StudyRoomDiscovery,
   CreateNewRoomStudy,
@@ -54,7 +55,7 @@ import {
   AdminBilling,
 } from './pages/app'
 
-const STANDALONE_PATHS = ['/callback', '/welcome', '/sign-up', '/confirm-mail', '/reset-password', '/verify-email', '/debug']
+const STANDALONE_PATHS = ['/callback', '/welcome', '/sign-up', '/confirm-mail', '/reset-password', '/verify-email', '/check-email', '/debug']
 
 function ProtectedDashboardRoute({ element }: { element: ReactElement }) {
   return (
@@ -106,6 +107,7 @@ export default function App() {
         <Route path="/confirm-mail" element={<AuthLayout><ConfirmMail /></AuthLayout>} />
         <Route path="/reset-password" element={<AuthLayout><ResetPassword /></AuthLayout>} />
         <Route path="/verify-email" element={<AuthLayout><VerifyEmail /></AuthLayout>} />
+        <Route path="/check-email" element={<AuthLayout><CheckEmail /></AuthLayout>} />
         <Route path="/debug" element={<DebugComponents />} />
         <Route path="/dashboard" element={<ProtectedDashboardRoute element={<Dashboard />} />} />
         <Route path="/study-rooms" element={<ProtectedDashboardRoute element={<StudyRoomDiscovery />} />} />

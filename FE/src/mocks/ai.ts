@@ -79,7 +79,7 @@ export const MOCK_QUESTIONS: QuizQuestion[] = [
   { id: 10, question: 'Optimization algorithms like Adam adapt the learning rate per parameter.', options: ['True', 'False'], correctIndex: 0 },
 ]
 
-export const MAX_FILE_SIZE_MB = 10
+export const MAX_FILE_SIZE_MB = 25
 // Only PDF is actually parsed/extracted by the backend (Apache PDFBox) — other types
 // upload fine but the AI can never read their content, so don't offer them here.
 export const ACCEPT_FILES = '.pdf'

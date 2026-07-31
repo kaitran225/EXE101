@@ -316,7 +316,7 @@ public class AuthService {
             rejectEmailVerificationAttempt(
                     verification,
                     MessageConstants.MESSAGE_EMAIL_VERIFICATION_EXPIRED,
-                    ErrorCodes.EMAIL_VERIFICATION_ALREADY_USED);
+                    ErrorCodes.EMAIL_VERIFICATION_EXPIRED);
         }
 
         User user = userRepository.findById(verification.getUserId())
@@ -330,6 +330,34 @@ public class AuthService {
 
         verification.setVerifiedAt(Instant.now());
         emailVerificationRepository.save(verification);
+    }
+
+    /**
+     * Always returns silently for unknown emails (no account enumeration).
+     * Skips sending if the account is already verified.
+     */
+    @Transactional
+    public void resendVerification(String email) {
+        if (email == null || email.isBlank()) {
+            return;
+        }
+        userRepository.findByEmail(email.trim()).ifPresent(user -> {
+            if (Boolean.TRUE.equals(user.getEmailVerified())) {
+                return;
+            }
+            String rawToken = UUID.randomUUID().toString();
+            String hashedToken = tokenService.hashToken(rawToken);
+            EmailVerification emailVerification = EmailVerification.builder()
+                    .userId(user.getUserId())
+                    .email(user.getEmail())
+                    .verificationCode(hashedToken)
+                    .expiresAt(Instant.now().plus(Duration.ofHours(24)))
+                    .attempts(0)
+                    .isEduEmail(user.getEmail().endsWith(".edu.vn") || user.getEmail().endsWith(".edu"))
+                    .build();
+            emailVerificationRepository.save(emailVerification);
+            emailDispatchClient.sendVerificationEmail(user.getEmail(), rawToken);
+        });
     }
 
     private void ensureEmailVerificationAttemptsAllowed(EmailVerification verification) {

@@ -2,6 +2,7 @@ import { useState, useEffect, useRef } from 'react'
 import { Link, useNavigate, useSearchParams } from 'react-router-dom'
 import { AiBotIcon, Button, Card, ChatInputBar, IconButton, Modal } from '../../../components/common'
 import { authApi, readApi, workflowApi } from '../../../api/client'
+import { apiFetch, wsUrl } from '../../../api/config'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useTranslation } from '../../../contexts/LanguageContext'
 import { StompClient } from '../../../api/websocket'
@@ -341,10 +342,7 @@ export default function StudyRoom() {
   useEffect(() => {
     if (!roomId) return
 
-    const wsProtocol = window.location.protocol === 'https:' ? 'wss:' : 'ws:'
-    const wsHost = window.location.hostname === 'localhost' ? 'localhost:8881' : window.location.host
-    const wsUrl = `${wsProtocol}//${wsHost}/ws`
-    const client = new StompClient(wsUrl)
+    const client = new StompClient(wsUrl())
     setStompClient(client)
 
     client.connect()
@@ -481,7 +479,7 @@ export default function StudyRoom() {
       isEndedRef.current = true
       const token = window.localStorage.getItem('access_token')
       if (token) {
-        fetch(`/api/v1/workflow/rooms/${roomId}/leave`, {
+        apiFetch(`/api/v1/workflow/rooms/${roomId}/leave`, {
           method: 'POST',
           headers: {
             'Authorization': `Bearer ${token}`

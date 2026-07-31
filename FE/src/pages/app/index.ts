@@ -1,4 +1,4 @@
-export { Welcome, SignUp, ConfirmMail, ResetPassword, VerifyEmail } from '../../domains/auth'
+export { Welcome, SignUp, ConfirmMail, ResetPassword, VerifyEmail, CheckEmail } from '../../domains/auth'
 export { Dashboard } from '../../domains/dashboard'
 export {
   StudyRoomDiscovery,

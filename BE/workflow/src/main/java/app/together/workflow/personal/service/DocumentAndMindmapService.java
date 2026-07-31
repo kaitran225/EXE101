@@ -8,7 +8,6 @@ import app.together.common.workflow.entity.Mindmap;
 import app.together.common.workflow.enums.ProcessingStatus;
 import app.together.common.workflow.repository.DocumentRepository;
 import app.together.common.workflow.repository.MindmapRepository;
-import app.together.workflow.payment.service.FeatureUsageService;
 import app.together.workflow.personal.dto.DocumentAndMindmapDtos.*;
 import app.together.workflow.personal.service.ai.DocumentProcessingWorker;
 import app.together.workflow.personal.service.ai.OllamaAiService;
@@ -30,12 +29,12 @@ public class DocumentAndMindmapService {
     private final MindmapRepository mindmapRepository;
     private final DocumentProcessingWorker documentProcessingWorker;
     private final OllamaAiService ollamaAiService;
-    private final FeatureUsageService featureUsageService;
 
     // Quản lý tài liệu
     public DocumentResponse uploadDocumentFile(String userSso, org.springframework.web.multipart.MultipartFile file, String title) throws java.io.IOException {
         requireUserSso(userSso);
-        featureUsageService.chargeIfFree(userSso, "PDF_UPLOAD", 0);
+
+        // Upload tài liệu miễn phí cho mọi gói — không thu Coin.
 
         long fileSize = file.getSize();
         String originalFilename = file.getOriginalFilename();

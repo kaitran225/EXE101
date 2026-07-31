@@ -167,6 +167,7 @@ $RECYCLE.BIN/
 .gradle/
 build/
 !gradle/wrapper/gradle-wrapper.jar
+!**/gradle/wrapper/gradle-wrapper.jar
 
 # Coverage reports
 *.lcov

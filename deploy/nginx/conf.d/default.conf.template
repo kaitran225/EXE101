@@ -25,7 +25,7 @@ server {
     ssl_certificate_key /etc/letsencrypt/live/${DOMAIN}/privkey.pem;
     ssl_protocols TLSv1.2 TLSv1.3;
 
-    client_max_body_size 20m;
+    client_max_body_size 30m;
 
     # WebSocket signaling (STOMP over /ws) — must come before the generic /api catch-all.
     location /ws {

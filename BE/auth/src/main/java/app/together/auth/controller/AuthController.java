@@ -77,6 +77,12 @@ public class AuthController {
         return ResponseEntity.ok(ApiResponse.ok(MessageConstants.MESSAGE_EMAIL_VERIFY_SUCCESS));
     }
 
+    @PostMapping("/resend-verification")
+    public ResponseEntity<ApiResponse<Void>> resendVerification(@Valid @RequestBody ResetPasswordRequest request) {
+        authService.resendVerification(request.email());
+        return ResponseEntity.ok(ok(null));
+    }
+
     @PostMapping("/dev-verify-all")
     public ResponseEntity<ApiResponse<String>> devVerifyAll() {
         authService.devVerifyAllUsers();

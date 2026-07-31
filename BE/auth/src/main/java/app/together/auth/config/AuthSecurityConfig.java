@@ -99,6 +99,7 @@ public class AuthSecurityConfig {
                 "/api/v1/auth/google-login",
                 "/api/v1/auth/reset-password",
                 "/api/v1/auth/reset-password/confirm",
+                "/api/v1/auth/resend-verification",
                 "/api/v1/auth/dev-verify-all",
                 "/api/v1/public/**",
                 "/error"
@@ -109,6 +110,7 @@ public class AuthSecurityConfig {
                 // API thì dùng STATELESS, nhưng Auth Server ở trên sẽ dùng SESSION (Spring tự xử lý)
                 .sessionManagement(session -> session.sessionCreationPolicy(SessionCreationPolicy.STATELESS))
                 .authorizeHttpRequests(a -> a
+                        .requestMatchers(org.springframework.http.HttpMethod.OPTIONS, "/**").permitAll()
                         .requestMatchers(SWAGGER_WHITELIST).permitAll()
                         .requestMatchers(PUBLIC_AUTH).permitAll()
                         .anyRequest().authenticated()

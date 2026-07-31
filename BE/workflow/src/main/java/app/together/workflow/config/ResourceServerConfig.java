@@ -46,6 +46,7 @@ public class ResourceServerConfig {
                                 .cors(Customizer.withDefaults())
                                 .csrf(csrf -> csrf.disable())
                                 .authorizeHttpRequests(auth -> auth
+                                                .requestMatchers(HttpMethod.OPTIONS, "/**").permitAll()
                                                 .requestMatchers(
                                                                 new AntPathRequestMatcher("/v3/api-docs/**"),
                                                                 new AntPathRequestMatcher("/swagger-ui/**"),

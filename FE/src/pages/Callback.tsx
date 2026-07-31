@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react'
 import { useNavigate, useSearchParams } from 'react-router-dom'
 import { setStoredToken } from '../api/client'
+import { apiFetch } from '../api/config'
 
 export default function Callback() {
   const [searchParams] = useSearchParams()
@@ -20,7 +21,7 @@ export default function Callback() {
       client_id: 'exe101-web',
       client_secret: 'secret',
     })
-    fetch('http://localhost:8880/oauth2/token', {
+    apiFetch('/oauth2/token', {
       method: 'POST',
       headers: { 'Content-Type': 'application/x-www-form-urlencoded' },
       body: body.toString(),
