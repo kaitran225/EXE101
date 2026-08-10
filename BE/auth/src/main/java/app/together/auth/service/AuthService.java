@@ -13,6 +13,7 @@ import app.together.common.auth.entity.EmailVerification;
 import app.together.common.auth.entity.PasswordReset;
 import app.together.common.auth.entity.User;
 import app.together.common.auth.enums.SystemRole;
+import app.together.common.auth.enums.UserTier;
 import app.together.common.auth.mapper.UserMapper;
 import app.together.common.auth.repository.EmailVerificationRepository;
 import app.together.common.auth.repository.PasswordResetRepository;
@@ -35,6 +36,7 @@ import org.springframework.transaction.annotation.Transactional;
 
 import java.time.Duration;
 import java.time.Instant;
+import java.time.temporal.ChronoUnit;
 import java.util.Collections;
 import java.util.Map;
 import java.util.UUID;
@@ -76,6 +78,8 @@ public class AuthService {
         return buildLoginResponse(user);
     }
 
+    private static final int REFERRAL_REWARD_DAYS = 5;
+
     @Transactional
     public UserDto register(RegisterRequest request) {
         if (userRepository.existsByEmail(request.email())) {
@@ -96,9 +100,16 @@ public class AuthService {
                 .emailVerified(false)
                 .status(UserStatus.PENDING.toString())
                 .systemRole(SystemRole.USER)
+                .referralCode(generateUniqueReferralCode())
+                .referralPromptPending(false)
                 .build();
 
         user = userRepository.save(user);
+
+        if (request.referralCode() != null && !request.referralCode().isBlank()) {
+            applyReferralCode(user, request.referralCode().trim());
+            user = userRepository.save(user);
+        }
 
         String rawToken = UUID.randomUUID().toString();
         String hashedToken = tokenService.hashToken(rawToken);
@@ -208,10 +219,13 @@ public class AuthService {
     }
 
     private LoginResponse buildLoginResponse(User user) {
+        return buildLoginResponse(user, false);
+    }
+
+    private LoginResponse buildLoginResponse(User user, boolean isNewUser) {
         String accessToken = tokenService.generateAccessToken(user);
         String refreshToken = tokenService.generateRefreshToken(user);
-
-        return new LoginResponse(accessToken, refreshToken);
+        return new LoginResponse(accessToken, refreshToken, isNewUser);
     }
 
     private String generateUserSso() {
@@ -268,7 +282,9 @@ public class AuthService {
         String email = emailAndFullName.get("email");
         String fullName = emailAndFullName.get("fullName");
 
+        boolean[] created = { false };
         User user = userRepository.findByEmail(email).orElseGet(() -> {
+            created[0] = true;
             User newUser = User.builder()
                     .email(email)
                     .userSso(generateGoogleUserSso())
@@ -280,12 +296,101 @@ public class AuthService {
                     .emailVerified(true)
                     .status(UserStatus.ACTIVE.toString())
                     .systemRole(SystemRole.USER)
+                    .referralCode(generateUniqueReferralCode())
+                    .referralPromptPending(true)
                     .build();
             return userRepository.save(newUser);
         });
 
         checkValidUser(user);
-        return buildLoginResponse(user);
+        return buildLoginResponse(user, created[0]);
+    }
+
+    /**
+     * Apply an invite code for the current user (Google first-login popup).
+     * Rewards the code owner with {@value #REFERRAL_REWARD_DAYS} days of PERSONAL.
+     */
+    @Transactional
+    public UserDto applyReferralForCurrentUser(String rawCode) {
+        String userSso = SecurityUtils.requireCurrentUserSso();
+        User user = userRepository.findByUserSso(userSso)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        MessageConstants.MESSAGE_USER_NOT_FOUND,
+                        ErrorCodes.USER_NOT_FOUND));
+
+        applyReferralCode(user, rawCode);
+        user.setReferralPromptPending(false);
+        return userMapper.toDto(userRepository.save(user));
+    }
+
+    /** Dismiss the Google referral prompt without applying a code. */
+    @Transactional
+    public UserDto dismissReferralPrompt() {
+        String userSso = SecurityUtils.requireCurrentUserSso();
+        User user = userRepository.findByUserSso(userSso)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        MessageConstants.MESSAGE_USER_NOT_FOUND,
+                        ErrorCodes.USER_NOT_FOUND));
+        user.setReferralPromptPending(false);
+        return userMapper.toDto(userRepository.save(user));
+    }
+
+    private void applyReferralCode(User referee, String rawCode) {
+        if (rawCode == null || rawCode.isBlank()) {
+            throw new BadRequestException(
+                    MessageConstants.MESSAGE_REFERRAL_CODE_INVALID,
+                    ErrorCodes.VALIDATION_FAILED);
+        }
+        if (referee.getReferralAppliedAt() != null || referee.getReferredByUserId() != null) {
+            throw new BadRequestException(
+                    MessageConstants.MESSAGE_REFERRAL_CODE_ALREADY_USED,
+                    ErrorCodes.VALIDATION_FAILED);
+        }
+
+        String code = rawCode.trim().toUpperCase();
+        User referrer = userRepository.findByReferralCodeIgnoreCase(code)
+                .orElseThrow(() -> new BadRequestException(
+                        MessageConstants.MESSAGE_REFERRAL_CODE_INVALID,
+                        ErrorCodes.VALIDATION_FAILED));
+
+        if (referrer.getUserId().equals(referee.getUserId())) {
+            throw new BadRequestException(
+                    MessageConstants.MESSAGE_REFERRAL_CODE_SELF,
+                    ErrorCodes.VALIDATION_FAILED);
+        }
+
+        grantReferrerPersonalDays(referrer, REFERRAL_REWARD_DAYS);
+        userRepository.save(referrer);
+
+        referee.setReferredByUserId(referrer.getUserId());
+        referee.setReferralAppliedAt(Instant.now());
+    }
+
+    private void grantReferrerPersonalDays(User referrer, int days) {
+        UserTier current = UserTier.parse(referrer.getPlanType());
+        Instant now = Instant.now();
+        Instant expires = referrer.getPlanExpiresAt();
+        boolean stillActive = expires != null && expires.isAfter(now);
+
+        if ((current == UserTier.COMBO || current == UserTier.TEAMS) && stillActive) {
+            // Don't downgrade paid tiers — only extend remaining time.
+            referrer.setPlanExpiresAt(expires.plus(days, ChronoUnit.DAYS));
+            return;
+        }
+
+        Instant base = (current == UserTier.PERSONAL && stillActive) ? expires : now;
+        referrer.setPlanType(UserTier.PERSONAL.code());
+        referrer.setPlanExpiresAt(base.plus(days, ChronoUnit.DAYS));
+    }
+
+    private String generateUniqueReferralCode() {
+        for (int i = 0; i < 12; i++) {
+            String code = "TG" + UUID.randomUUID().toString().replace("-", "").substring(0, 8).toUpperCase();
+            if (!userRepository.existsByReferralCodeIgnoreCase(code)) {
+                return code;
+            }
+        }
+        return "TG" + Long.toHexString(System.nanoTime()).toUpperCase();
     }
 
     @Transactional

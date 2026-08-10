@@ -29,6 +29,17 @@ public class PersonalScheduleDtos {
     ) {
     }
 
+    public record UpdateScheduleRequest(
+            Long categoryId,
+            String title,
+            String description,
+            Instant startTime,
+            Instant endTime,
+            Boolean isAllDay,
+            String location
+    ) {
+    }
+
     public record CategoryResponse(
             Long categoryId,
             String name,

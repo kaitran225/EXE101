@@ -26,7 +26,7 @@ public class SubscriptionPlan extends BaseAuditEntity {
     @EqualsAndHashCode.Include
     Long planId;
 
-    /** Matches {@link app.together.common.auth.enums.UserTier} names (PRO/PLUS/TEAM). */
+    /** Matches {@link app.together.common.auth.enums.UserTier} names (FREE/PERSONAL/COMBO/TEAMS). */
     @Column(name = "tier_code", nullable = false, unique = true)
     String tierCode;
 

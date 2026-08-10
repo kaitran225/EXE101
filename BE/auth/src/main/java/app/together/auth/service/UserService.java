@@ -92,7 +92,9 @@ public class UserService {
                 dto.systemRole(),
                 dto.isAdmin(),
                 metadata.skills(),
-                metadata.learningGoals()
+                metadata.learningGoals(),
+                dto.referralCode(),
+                dto.referralPromptPending()
         );
     }
 
@@ -140,6 +142,15 @@ public class UserService {
 
     public List<UserDto> getAllUserDtos() {
         return userRepository.findAll().stream()
+                .map(this::enrichUserDto)
+                .collect(Collectors.toList());
+    }
+
+    public List<UserDto> searchUserDtos(String query) {
+        if (query == null || query.isBlank()) {
+            return getAllUserDtos();
+        }
+        return userRepository.searchByNameSsoOrEmail(query.trim()).stream()
                 .map(this::enrichUserDto)
                 .collect(Collectors.toList());
     }

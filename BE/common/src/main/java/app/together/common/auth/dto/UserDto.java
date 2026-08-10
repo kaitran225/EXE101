@@ -41,6 +41,8 @@ public record UserDto(
         SystemRole systemRole,
         Boolean isAdmin,
         java.util.List<String> skills,
-        java.util.List<String> learningGoals
+        java.util.List<String> learningGoals,
+        String referralCode,
+        Boolean referralPromptPending
 ) {
 }

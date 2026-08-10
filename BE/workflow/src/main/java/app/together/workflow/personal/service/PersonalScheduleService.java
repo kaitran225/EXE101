@@ -185,6 +185,47 @@ public class PersonalScheduleService {
         scheduleRepository.save(schedule);
     }
 
+    public ScheduleResponse updateSchedule(String userSso, Long scheduleId, UpdateScheduleRequest request) {
+        requireUserSso(userSso);
+        Schedule schedule = scheduleRepository.findById(scheduleId)
+                .orElseThrow(() -> new ResourceNotFoundException(MessageConstants.MESSAGE_SCHEDULE_INVALID, scheduleId));
+
+        if (!schedule.getUserSso().equals(userSso)) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PERMISSION_DENIED);
+        }
+        if (schedule.getDeletedAt() != null) {
+            throw new ResourceNotFoundException(MessageConstants.MESSAGE_SCHEDULE_INVALID, scheduleId);
+        }
+        if (request.title() == null || request.title().isBlank()) {
+            throw new BadRequestException(MessageConstants.MESSAGE_SCHEDULE_TITLE_REQUIRED);
+        }
+        if (request.startTime() == null || request.endTime() == null) {
+            throw new BadRequestException(MessageConstants.MESSAGE_SCHEDULE_TITLE_REQUIRED);
+        }
+        if (!request.endTime().isAfter(request.startTime())) {
+            throw new BadRequestException(MessageConstants.MESSAGE_SCHEDULE_TITLE_REQUIRED);
+        }
+
+        if (request.categoryId() != null) {
+            ScheduleCategory category = scheduleCategoryRepository.findById(request.categoryId())
+                    .orElseThrow(() -> new ResourceNotFoundException(
+                            MessageConstants.MESSAGE_SCHEDULE_CATEGORY_INVALID, request.categoryId()));
+            if (!category.getUserSso().equals(userSso)) {
+                throw new BadRequestException(MessageConstants.MESSAGE_PERMISSION_DENIED);
+            }
+        }
+
+        schedule.setTitle(request.title().trim());
+        schedule.setDescription(request.description());
+        schedule.setStartTime(request.startTime());
+        schedule.setEndTime(request.endTime());
+        schedule.setIsAllDay(Boolean.TRUE.equals(request.isAllDay()));
+        schedule.setLocation(request.location());
+        schedule.setCategoryId(request.categoryId());
+
+        return toScheduleResponse(scheduleRepository.save(schedule));
+    }
+
     private String buildScheduleContext(List<ScheduleResponse> schedules) {
         if (schedules == null || schedules.isEmpty()) {
             return "(Chưa có sự kiện nào trên lịch)";

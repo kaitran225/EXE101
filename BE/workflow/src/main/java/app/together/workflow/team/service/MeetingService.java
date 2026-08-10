@@ -243,7 +243,7 @@ public class MeetingService {
         return userRepository.findByUserSso(userSso)
                 .map(user -> {
                     UserTier tier = UserTier.parse(user.getPlanType());
-                    if (tier != UserTier.TEAM && tier != UserTier.COMBO) {
+                    if (tier != UserTier.TEAMS && tier != UserTier.COMBO) {
                         return false;
                     }
                     Instant expires = user.getPlanExpiresAt();

@@ -46,6 +46,14 @@ public class PersonalScheduleController {
         return ApiResponse.ok(personalScheduleService.getMySchedules(currentUserSso));
     }
 
+    @PutMapping("/{scheduleId}")
+    public ApiResponse<ScheduleResponse> updateSchedule(
+            @PathVariable Long scheduleId,
+            @RequestBody UpdateScheduleRequest request) {
+        String currentUserSso = SecurityUtils.requireCurrentUserSso();
+        return ApiResponse.ok(personalScheduleService.updateSchedule(currentUserSso, scheduleId, request));
+    }
+
     @DeleteMapping("/{scheduleId}")
     public ApiResponse<Void> deleteSchedule(@PathVariable Long scheduleId){
         String currentUserSso = SecurityUtils.requireCurrentUserSso();

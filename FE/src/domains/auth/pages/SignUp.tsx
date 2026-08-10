@@ -11,6 +11,7 @@ export default function SignUp() {
   const [email, setEmail] = useState('')
   const [password, setPassword] = useState('')
   const [confirmPassword, setConfirmPassword] = useState('')
+  const [referralCode, setReferralCode] = useState('')
   const [error, setError] = useState('')
   const [submitting, setSubmitting] = useState(false)
 
@@ -23,9 +24,14 @@ export default function SignUp() {
     }
     setSubmitting(true)
     try {
-      const result = await authApi.register(email, password, fullName)
+      const result = await authApi.register(email, password, fullName, referralCode.trim() || undefined)
       if (!result.success) {
-        setError(result.message ?? t('auth.registrationFailed'))
+        const msg = result.message ?? t('auth.registrationFailed')
+        if (msg === 'REFERRAL_CODE_INVALID' || msg.includes('REFERRAL_CODE_INVALID')) {
+          setError(t('auth.referralInvalid'))
+        } else {
+          setError(msg)
+        }
         return
       }
       navigate(`/check-email?email=${encodeURIComponent(email.trim())}`)
@@ -49,6 +55,13 @@ export default function SignUp() {
           <Input label={t('auth.email')} placeholder={t('auth.emailPlaceholder')} type="email" value={email} onChange={(e) => setEmail(e.target.value)} />
           <Input label={t('auth.password')} placeholder={t('auth.passwordDots')} type="password" value={password} onChange={(e) => setPassword(e.target.value)} />
           <Input label={t('auth.confirmPassword')} placeholder={t('auth.passwordDots')} type="password" value={confirmPassword} onChange={(e) => setConfirmPassword(e.target.value)} />
+          <Input
+            label={t('auth.referralCodeOptional')}
+            placeholder={t('auth.referralCodePlaceholder')}
+            type="text"
+            value={referralCode}
+            onChange={(e) => setReferralCode(e.target.value.toUpperCase())}
+          />
           {error && <p className="text-sm text-error">{error}</p>}
           <Button type="submit" variant="primary" size="lg" disabled={submitting} className="w-full min-h-[48px] rounded-xl border-0 font-semibold uppercase tracking-wide">
             {submitting ? t('auth.signingUp') : t('auth.signUp')}

@@ -20,6 +20,9 @@ public record RegisterRequest(
         String password,
         @NotBlank(message = "Full name is required")
         @Size(max = 255)
-        String fullName
+        String fullName,
+        /** Optional invite code from an existing user. */
+        @Size(max = 32)
+        String referralCode
 ) {
 }

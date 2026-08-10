@@ -5,6 +5,7 @@ import { cardCompact } from '../../../mocks'
 import { workflowApi, readApi } from '../../../api/client'
 import { useAuth } from '../../../contexts/AuthContext'
 import { useTranslation } from '../../../contexts/LanguageContext'
+import ReferralPromptModal from '../../auth/components/ReferralPromptModal'
 
 function formatTime(isoString: string) {
   try {
@@ -28,6 +29,25 @@ export default function Dashboard() {
   const [selectedNote, setSelectedNote] = useState<any | null>(null)
   const [walletBalance, setWalletBalance] = useState<number>(0)
   const [weeklyHours, setWeeklyHours] = useState<number[]>([0, 0, 0, 0, 0, 0, 0])
+  const [showReferralPrompt, setShowReferralPrompt] = useState(false)
+
+  useEffect(() => {
+    let shouldShow = !!user?.referralPromptPending
+    try {
+      if (sessionStorage.getItem('show_referral_prompt') === '1') {
+        shouldShow = true
+        sessionStorage.removeItem('show_referral_prompt')
+      }
+    } catch {
+      // ignore
+    }
+    setShowReferralPrompt(shouldShow)
+  }, [user?.referralPromptPending, user?.userSso])
+
+  const handleReferralDone = async () => {
+    setShowReferralPrompt(false)
+    await refreshProfile()
+  }
 
   // Thêm task mới
   const [showAddTaskModal, setShowAddTaskModal] = useState(false)
@@ -321,6 +341,12 @@ export default function Dashboard() {
               {t('dashboard.welcome')}{user?.fullName ? `, ${user.fullName}` : ''}
             </h1>
             <p className="text-sm text-neutral-500 mt-2">{t('dashboard.subWelcome')}</p>
+            {user?.referralCode && (
+              <p className="text-xs text-neutral-600 mt-2">
+                {t('auth.yourReferralCode')}:{' '}
+                <span className="font-semibold tracking-wider text-neutral-900">{user.referralCode}</span>
+              </p>
+            )}
           </div>
           <div className="flex items-center gap-2">
             {activeSessionId ? (
@@ -759,6 +785,7 @@ export default function Dashboard() {
           </div>
         </Modal>
       )}
+      <ReferralPromptModal open={showReferralPrompt} onDone={handleReferralDone} />
     </div>
   )
 }

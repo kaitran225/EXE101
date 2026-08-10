@@ -39,6 +39,8 @@ const BREADCRUMBS: Record<string, BreadcrumbItem[]> = {
   '/scrum-board': [{ labelKey: 'crumb.dashboard', href: '/dashboard' }, { labelKey: 'crumb.teams', href: '/teams' }, { labelKey: 'crumb.board', href: '/teams/board' }],
   '/sprint-board': [{ labelKey: 'crumb.dashboard', href: '/dashboard' }, { labelKey: 'crumb.teams', href: '/teams' }, { labelKey: 'crumb.board', href: '/teams/board' }],
   '/sprint-member-board': [{ labelKey: 'crumb.dashboard', href: '/dashboard' }, { labelKey: 'crumb.teams', href: '/teams' }, { labelKey: 'crumb.board', href: '/teams/board' }, { labelKey: 'crumb.members' }],
+  '/support': [{ labelKey: 'crumb.dashboard', href: '/dashboard' }, { labelKey: 'nav.support' }],
+  '/feedback': [{ labelKey: 'crumb.dashboard', href: '/dashboard' }, { labelKey: 'nav.feedback' }],
   '/admin': [{ labelKey: 'crumb.admin' }],
   '/admin/overview': [{ labelKey: 'crumb.admin' }, { labelKey: 'crumb.dashboard' }],
   '/admin/users-management': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.users' }],
@@ -46,7 +48,9 @@ const BREADCRUMBS: Record<string, BreadcrumbItem[]> = {
   '/admin/social-rooms': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.socialRooms' }],
   '/admin/reports': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.reports' }],
   '/admin/revenue': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.revenue' }],
+  '/admin/transactions': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.transactions' }],
   '/admin/support': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.support' }],
+  '/admin/feedback': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.feedback' }],
   '/admin/billing': [{ labelKey: 'crumb.admin' }, { labelKey: 'nav.admin.billing' }],
   '/admin/account': [{ labelKey: 'crumb.admin', href: '/admin' }, { labelKey: 'crumb.account' }],
 }
@@ -70,9 +74,13 @@ const PAGE_TITLE_KEYS: Record<string, string> = {
   '/admin/social-rooms': 'nav.admin.socialRooms',
   '/admin/reports': 'nav.admin.reports',
   '/admin/revenue': 'nav.admin.revenue',
+  '/admin/transactions': 'nav.admin.transactions',
   '/admin/support': 'nav.admin.support',
+  '/admin/feedback': 'nav.admin.feedback',
   '/admin/billing': 'nav.admin.billing',
   '/admin/account': 'page.adminAccount',
+  '/support': 'nav.support',
+  '/feedback': 'nav.feedback',
 }
 
 const PAGE_SUBTITLE_KEYS: Record<string, string> = {

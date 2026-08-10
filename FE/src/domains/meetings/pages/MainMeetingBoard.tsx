@@ -144,7 +144,7 @@ export default function MainMeetingBoard() {
 
   const canUseAiAnalysis = () => {
     const plan = String(user?.planType || 'FREE').toUpperCase()
-    return plan === 'TEAM' || plan === 'TEAMS' || plan === 'COMBO'
+    return plan === 'TEAMS' || plan === 'TEAM' || plan === 'COMBO'
   }
 
   const triggerAutoAnalysis = async () => {

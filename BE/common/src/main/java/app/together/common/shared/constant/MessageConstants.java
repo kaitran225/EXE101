@@ -236,6 +236,9 @@ public final class MessageConstants {
     public static final String MESSAGE_PACKAGE_INVALID = "PACKAGE_INVALID";
     public static final String MESSAGE_DURATION_INVALID = "DURATION_INVALID";
     public static final String MESSAGE_PLAN_TYPE_INVALID = "PLAN_TYPE_INVALID";
+    public static final String MESSAGE_REFERRAL_CODE_INVALID = "REFERRAL_CODE_INVALID";
+    public static final String MESSAGE_REFERRAL_CODE_ALREADY_USED = "REFERRAL_CODE_ALREADY_USED";
+    public static final String MESSAGE_REFERRAL_CODE_SELF = "REFERRAL_CODE_SELF";
     public static final String MESSAGE_ROOM_ALREADY_CLOSED = "ROOM_ALREADY_CLOSED";
     public static final String MESSAGE_NOT_ENOUGH_COINS = "NOT_ENOUGH_COINS";
 }

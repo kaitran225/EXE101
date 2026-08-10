@@ -16,6 +16,7 @@ import org.springframework.web.bind.annotation.PostMapping;
 import org.springframework.web.bind.annotation.PutMapping;
 import org.springframework.web.bind.annotation.RequestBody;
 import org.springframework.web.bind.annotation.RequestMapping;
+import org.springframework.web.bind.annotation.RequestParam;
 import org.springframework.web.bind.annotation.RestController;
 
 import java.util.List;
@@ -60,5 +61,16 @@ public class UserController {
     public ResponseEntity<ApiResponse<List<UserDto>>> getUsers() {
         permissionCheckService.requireSystemPermission(Permission.ORG_ADMIN_ACTIONS);
         return ResponseEntity.ok(ApiResponse.ok(userService.getAllUserDtos()));
+    }
+
+    /**
+     * Admin search by full name, userSso, or email (case-insensitive partial match).
+     * Empty {@code q} returns the full list (same as {@link #getUsers()}).
+     */
+    @GetMapping("/search")
+    public ResponseEntity<ApiResponse<List<UserDto>>> searchUsers(
+            @RequestParam(value = "q", required = false) String q) {
+        permissionCheckService.requireSystemPermission(Permission.ORG_ADMIN_ACTIONS);
+        return ResponseEntity.ok(ApiResponse.ok(userService.searchUserDtos(q)));
     }
 }

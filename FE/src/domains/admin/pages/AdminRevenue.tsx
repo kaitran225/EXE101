@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Button } from '../../../components/common'
 import { ChartContainer, LineChart, PieChart, useChartExport, usePdfExport } from '../charts'
 import { AdminKpiCard, AdminPageSection } from '../components'
 import { workflowApi } from '../../../api/client'
 import { useTranslation } from '../../../contexts/LanguageContext'
+import { mapPlanDistribution, PLAN_LEGEND } from '../utils/planTier'
 
 export default function AdminRevenue() {
   const { t } = useTranslation()
@@ -16,7 +17,17 @@ export default function AdminRevenue() {
     { label: t('admin.revenue.totalTransactions'), value: '—', hint: t('common.loading') },
   ])
   const [revenueOverTime, setRevenueOverTime] = useState<{ label: string; series: { revenue: number } }[]>([])
-  const [revenueDistribution, setRevenueDistribution] = useState<{ label: string; value: number }[]>([])
+  const [revenueDistributionRaw, setRevenueDistributionRaw] = useState<{ label: string; value: number }[]>([])
+
+  const revenueDistribution = useMemo(
+    () => mapPlanDistribution(revenueDistributionRaw, t),
+    [revenueDistributionRaw, t],
+  )
+  const planLegend = useMemo(() => PLAN_LEGEND(t), [t])
+  const pieColors = useMemo(
+    () => revenueDistribution.map((d) => d.color),
+    [revenueDistribution],
+  )
 
   useEffect(() => {
     setKpis([
@@ -46,7 +57,7 @@ export default function AdminRevenue() {
     workflowApi.getAdminRevenueDistribution()
       .then((res) => {
         if (res.success && res.data) {
-          setRevenueDistribution(res.data)
+          setRevenueDistributionRaw(res.data)
         }
       })
       .catch((err) => console.error('Failed to load revenue distribution:', err))
@@ -109,13 +120,12 @@ export default function AdminRevenue() {
                 {t('common.exportPdf')}
               </Button>
             }
-            legend={[
-              { label: t('admin.planBasic'), color: '#8FC766' },
-              { label: t('admin.planPro'), color: '#5CB5F2' },
-              { label: t('admin.planPremium'), color: '#A896F2' },
-            ]}
+            legend={planLegend}
           >
-            <PieChart data={revenueDistribution} colors={['#8FC766', '#5CB5F2', '#A896F2']} />
+            <PieChart
+              data={revenueDistribution.map(({ label, value }) => ({ label, value }))}
+              colors={pieColors.length ? pieColors : planLegend.map((l) => l.color)}
+            />
           </ChartContainer>
         </div>
       </div>

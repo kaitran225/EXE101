@@ -52,6 +52,21 @@ public class User extends BaseAuditEntity {
     @Column(name = "plan_expires_at")
     Instant planExpiresAt;
 
+    /** Shareable invite code — unique per user. */
+    @Column(name = "referral_code", unique = true, nullable = false, length = 32)
+    String referralCode;
+
+    /** User who invited this account (nullable). */
+    @Column(name = "referred_by_user_id")
+    Long referredByUserId;
+
+    /** Google first-login: show enter-referral popup until applied or dismissed. */
+    @Column(name = "referral_prompt_pending", nullable = false)
+    Boolean referralPromptPending;
+
+    @Column(name = "referral_applied_at")
+    Instant referralAppliedAt;
+
     @Column(name = "exp")
     Integer exp;
 
@@ -93,6 +108,9 @@ public class User extends BaseAuditEntity {
         }
         if (systemRole == null) {
             systemRole = SystemRole.USER;
+        }
+        if (referralPromptPending == null) {
+            referralPromptPending = false;
         }
         isAdmin = systemRole == SystemRole.ADMIN;
     }

@@ -39,6 +39,7 @@ import lombok.RequiredArgsConstructor;
 import org.springframework.security.crypto.password.PasswordEncoder;
 import org.springframework.stereotype.Service;
 import org.springframework.transaction.annotation.Transactional;
+import com.fasterxml.jackson.databind.ObjectMapper;
 
 import java.time.Instant;
 import java.time.temporal.ChronoUnit;
@@ -64,6 +65,7 @@ public class AdminService {
     private final SubscriptionPlanRepository subscriptionPlanRepository;
     private final RoomMemberRepository roomMemberRepository;
     private final UserRoomSlotRepository userRoomSlotRepository;
+    private final ObjectMapper objectMapper;
 
     // --- QUẢN LÝ GÓI COIN (CRUD COIN PACKAGES) ---
 
@@ -115,6 +117,10 @@ public class AdminService {
         if (plan.getPriceVnd() == null || plan.getPriceVnd() <= 0) {
             throw new BadRequestException(MessageConstants.MESSAGE_SUBSCRIPTION_PLAN_NAME_REQUIRED);
         }
+        if (plan.getTierCode() == null || plan.getTierCode().isBlank()) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PLAN_TYPE_INVALID);
+        }
+        plan.setTierCode(UserTier.parse(plan.getTierCode()).code());
         if (plan.getIsPopular() == null) {
             plan.setIsPopular(false);
         }
@@ -128,7 +134,9 @@ public class AdminService {
                 .orElseThrow(() -> new ResourceNotFoundException("SubscriptionPlan", planId));
 
         plan.setName(request.getName());
-        plan.setTierCode(request.getTierCode());
+        if (request.getTierCode() != null && !request.getTierCode().isBlank()) {
+            plan.setTierCode(UserTier.parse(request.getTierCode()).code());
+        }
         plan.setDescription(request.getDescription());
         plan.setPriceVnd(request.getPriceVnd());
         plan.setDurationDays(request.getDurationDays());
@@ -251,7 +259,7 @@ public class AdminService {
         List<User> allUsers = userRepository.findAll();
         java.util.Map<String, Long> byPlan = allUsers.stream()
                 .collect(java.util.stream.Collectors.groupingBy(
-                        u -> u.getPlanType() != null ? u.getPlanType() : "FREE",
+                        u -> UserTier.parse(u.getPlanType()).code(),
                         java.util.LinkedHashMap::new,
                         java.util.stream.Collectors.counting()));
         return byPlan.entrySet().stream()
@@ -296,6 +304,67 @@ public class AdminService {
                 .toList();
     }
 
+    /**
+     * Subscriptions = PAID PayOS payments for productType SUBSCRIPTION (by paidAt month).
+     * Cancellations = subscription periods that ended in that month (planExpiresAt in month and
+     * already expired / not renewed). Admin downgrades to FREE stamp planExpiresAt = now.
+     */
+    @Transactional(readOnly = true)
+    public List<java.util.Map<String, Object>> getSubscriptionsVsCancellations(int months) {
+        permissionCheckService.requireSystemPermission(Permission.PLATFORM_AUDIT_READ);
+        int window = Math.max(1, Math.min(months, 24));
+
+        java.time.YearMonth currentMonth = java.time.YearMonth.now();
+        java.util.Map<java.time.YearMonth, Long> subscriptionsByMonth = new java.util.LinkedHashMap<>();
+        java.util.Map<java.time.YearMonth, Long> cancellationsByMonth = new java.util.LinkedHashMap<>();
+        for (int i = window - 1; i >= 0; i--) {
+            java.time.YearMonth ym = currentMonth.minusMonths(i);
+            subscriptionsByMonth.put(ym, 0L);
+            cancellationsByMonth.put(ym, 0L);
+        }
+
+        Instant now = Instant.now();
+        for (app.together.common.workflow.entity.PaymentTransaction p : paymentTransactionRepository.findAll()) {
+            if (!"PAID".equalsIgnoreCase(p.getStatus())) {
+                continue;
+            }
+            if (!"SUBSCRIPTION".equalsIgnoreCase(readPaymentProductType(p.getMetadata()))) {
+                continue;
+            }
+            Instant paidAt = p.getPaidAt() != null ? p.getPaidAt() : p.getCreatedAt();
+            if (paidAt == null) {
+                continue;
+            }
+            java.time.YearMonth ym = java.time.YearMonth.from(paidAt.atZone(java.time.ZoneOffset.UTC));
+            if (subscriptionsByMonth.containsKey(ym)) {
+                subscriptionsByMonth.merge(ym, 1L, Long::sum);
+            }
+        }
+
+        for (User user : userRepository.findAll()) {
+            Instant expiresAt = user.getPlanExpiresAt();
+            if (expiresAt == null || expiresAt.isAfter(now)) {
+                continue;
+            }
+            java.time.YearMonth ym = java.time.YearMonth.from(expiresAt.atZone(java.time.ZoneOffset.UTC));
+            if (cancellationsByMonth.containsKey(ym)) {
+                cancellationsByMonth.merge(ym, 1L, Long::sum);
+            }
+        }
+
+        return subscriptionsByMonth.keySet().stream()
+                .map(ym -> {
+                    java.util.Map<String, Object> series = new java.util.LinkedHashMap<>();
+                    series.put("subscriptions", subscriptionsByMonth.getOrDefault(ym, 0L));
+                    series.put("cancellations", cancellationsByMonth.getOrDefault(ym, 0L));
+                    java.util.Map<String, Object> m = new java.util.HashMap<>();
+                    m.put("label", monthLabel(ym));
+                    m.put("series", series);
+                    return m;
+                })
+                .toList();
+    }
+
     // --- ADMIN REVENUE DISTRIBUTION (revenue summed by paying user's current plan) ---
 
     @Transactional(readOnly = true)
@@ -309,8 +378,9 @@ public class AdminService {
         for (app.together.common.workflow.entity.PaymentTransaction p : paidPayments) {
             String plan = userRepository.findByUserSso(p.getUserSso())
                     .map(User::getPlanType)
-                    .filter(pt -> pt != null && !pt.isBlank())
-                    .orElse("FREE");
+                    .map(UserTier::parse)
+                    .map(UserTier::code)
+                    .orElse(UserTier.FREE.code());
             revenueByPlan.merge(plan, p.getAmount().longValue(), Long::sum);
         }
         return revenueByPlan.entrySet().stream()
@@ -415,6 +485,65 @@ public class AdminService {
         return map;
     }
 
+    // --- ADMIN PAYMENT TRANSACTIONS ---
+
+    @Transactional(readOnly = true)
+    public List<java.util.Map<String, Object>> listPaymentTransactions(String status) {
+        permissionCheckService.requireSystemPermission(Permission.PLATFORM_AUDIT_READ);
+        String statusFilter = status == null || status.isBlank() || "all".equalsIgnoreCase(status)
+                ? null
+                : status.trim().toUpperCase();
+
+        return paymentTransactionRepository.findAll().stream()
+                .filter(p -> statusFilter == null || statusFilter.equalsIgnoreCase(p.getStatus()))
+                .sorted((a, b) -> {
+                    Instant left = a.getCreatedAt() != null ? a.getCreatedAt() : Instant.EPOCH;
+                    Instant right = b.getCreatedAt() != null ? b.getCreatedAt() : Instant.EPOCH;
+                    return right.compareTo(left);
+                })
+                .map(p -> {
+                    java.util.Map<String, Object> map = new java.util.HashMap<>();
+                    map.put("paymentId", p.getPaymentId());
+                    map.put("userSso", p.getUserSso());
+                    map.put("transactionType", p.getTransactionType());
+                    map.put("amount", p.getAmount());
+                    map.put("coinsAmount", p.getCoinsAmount());
+                    map.put("currency", p.getCurrency() != null ? p.getCurrency() : "VND");
+                    map.put("paymentMethod", p.getPaymentMethod());
+                    map.put("paymentGatewayId", p.getPaymentGatewayId());
+                    map.put("status", p.getStatus());
+                    map.put("productType", readPaymentProductType(p.getMetadata()));
+                    map.put("paidAt", p.getPaidAt());
+                    map.put("createdAt", p.getCreatedAt());
+                    map.put("updatedAt", p.getUpdatedAt());
+
+                    userRepository.findByUserSso(p.getUserSso()).ifPresent(u -> {
+                        map.put("username",
+                                u.getFullName() != null && !u.getFullName().isBlank()
+                                        ? u.getFullName()
+                                        : u.getUserSso());
+                        map.put("email", u.getEmail());
+                    });
+                    return map;
+                })
+                .toList();
+    }
+
+    private String readPaymentProductType(String metadata) {
+        if (metadata == null || metadata.isBlank()) {
+            return "UNKNOWN";
+        }
+        try {
+            com.fasterxml.jackson.databind.JsonNode node = objectMapper.readTree(metadata);
+            if (node.hasNonNull("productType")) {
+                return node.get("productType").asText();
+            }
+        } catch (Exception ignored) {
+            // ignore malformed metadata
+        }
+        return "UNKNOWN";
+    }
+
     // --- ADMIN REVENUE KPIs ---
 
     @Transactional(readOnly = true)
@@ -510,6 +639,8 @@ public class AdminService {
                 .emailVerified(true)
                 .status(UserStatus.ACTIVE.name())
                 .systemRole(systemRole)
+                .referralCode("TG" + java.util.UUID.randomUUID().toString().replace("-", "").substring(0, 10).toUpperCase())
+                .referralPromptPending(false)
                 .build();
         user.setCreatedBy(adminSso);
         user.setUpdatedBy(adminSso);
@@ -559,28 +690,31 @@ public class AdminService {
             throw new BadRequestException(MessageConstants.MESSAGE_PLAN_TYPE_INVALID);
         }
 
+        UserTier tier = UserTier.parse(request.planType());
         String normalized = request.planType().trim().toUpperCase();
-        UserTier tier;
-        try {
-            tier = UserTier.valueOf(normalized);
-        } catch (IllegalArgumentException ex) {
-            tier = switch (normalized) {
-                case "PERSONAL" -> UserTier.PLUS;
-                case "TEAMS" -> UserTier.TEAM;
-                case "COMBO" -> UserTier.COMBO;
-                default -> throw new BadRequestException(MessageConstants.MESSAGE_PLAN_TYPE_INVALID);
-            };
+        boolean accepted = switch (normalized) {
+            case "FREE", "BASIC",
+                 "PERSONAL", "PRO", "PREMIUM",
+                 "COMBO", "PLUS", "ENTERPRISE",
+                 "TEAMS", "TEAM" -> true;
+            default -> false;
+        };
+        if (!accepted) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PLAN_TYPE_INVALID);
         }
 
         User user = userRepository.findByUserSso(userSso)
                 .orElseThrow(() -> new ResourceNotFoundException("User", userSso));
 
-        user.setPlanType(tier.name());
+        user.setPlanType(tier.code());
 
         if (request.planExpiresAt() != null) {
             user.setPlanExpiresAt(request.planExpiresAt());
         } else if (tier == UserTier.FREE) {
-            user.setPlanExpiresAt(null);
+            // Stamp expiry = now so admin cancellations appear in reports for this month
+            if (user.getPlanExpiresAt() == null || user.getPlanExpiresAt().isAfter(Instant.now())) {
+                user.setPlanExpiresAt(Instant.now());
+            }
         } else if (request.durationDays() != null) {
             if (request.durationDays() <= 0) {
                 throw new BadRequestException(MessageConstants.MESSAGE_DURATION_INVALID);

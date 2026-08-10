@@ -11,10 +11,10 @@ const PAGE_SIZE = 6
 
 function normalizePlan(raw: unknown): string {
   const value = String(raw ?? 'FREE').trim().toUpperCase()
-  if (value === 'PERSONAL') return 'PLUS'
-  if (value === 'TEAMS') return 'TEAM'
-  if (value === 'COMBO') return 'COMBO'
-  if (value === 'BASIC' || value === 'PREMIUM') return value === 'PREMIUM' ? 'PLUS' : 'FREE'
+  if (value === 'PRO' || value === 'BASIC' || value === 'PREMIUM') return 'PERSONAL'
+  if (value === 'PLUS' || value === 'ENTERPRISE') return 'COMBO'
+  if (value === 'TEAM') return 'TEAMS'
+  if (value === 'PERSONAL' || value === 'COMBO' || value === 'TEAMS' || value === 'FREE') return value
   return value || 'FREE'
 }
 
@@ -86,13 +86,11 @@ export default function AdminUserManagement() {
 
   const filtered = useMemo(() => {
     return users.filter((row) => {
-      const q = query.trim().toLowerCase()
-      const matchesQ = !q || row.username.toLowerCase().includes(q) || row.email.toLowerCase().includes(q) || row.id.toLowerCase().includes(q)
       const matchesStatus = status === 'all' || row.status === status
       const matchesPlan = plan === 'all' || row.plan === plan
-      return matchesQ && matchesStatus && matchesPlan
+      return matchesStatus && matchesPlan
     })
-  }, [users, query, status, plan])
+  }, [users, status, plan])
 
   const totalPages = Math.max(1, Math.ceil(filtered.length / PAGE_SIZE))
   const pageRows = filtered.slice((page - 1) * PAGE_SIZE, page * PAGE_SIZE)
@@ -102,13 +100,18 @@ export default function AdminUserManagement() {
     if (page > totalPages) setPage(totalPages)
   }, [page, totalPages])
 
-  const loadUsers = async () => {
+  const loadUsers = async (search = '') => {
     setIsLoading(true)
     try {
-      const res = await workflowApi.getUsers()
+      const trimmed = search.trim()
+      const res = trimmed
+        ? await workflowApi.searchUsers(trimmed)
+        : await workflowApi.getUsers()
       if (res.success) {
         const nextUsers = Array.isArray(res.data) ? res.data.map(normalizeUserRow) : []
         setUsers(nextUsers)
+      } else {
+        setUsers([])
       }
     } catch {
       setUsers([])
@@ -118,8 +121,15 @@ export default function AdminUserManagement() {
   }
 
   useEffect(() => {
-    void loadUsers()
-  }, [])
+    const timer = window.setTimeout(() => {
+      void loadUsers(query)
+    }, 300)
+    return () => window.clearTimeout(timer)
+  }, [query])
+
+  useEffect(() => {
+    setPage(1)
+  }, [query, status, plan])
 
   const openUserDetail = (row: AdminUserRow) => {
     setSelectedUser(row)
@@ -144,7 +154,7 @@ export default function AdminUserManagement() {
         showToast(t('admin.users.created', { email: newUserForm.email }), 'success')
         setShowCreateUser(false)
         setNewUserForm(initialNewUserForm)
-        await loadUsers()
+        await loadUsers(query)
       } else {
         setCreateUserError(res.message || t('admin.users.createFailed'))
       }

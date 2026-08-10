@@ -12,12 +12,3 @@ export const newUsersByMonth = [
   { label: 'May', value: 700 },
   { label: 'Jun', value: 840 },
 ]
-
-export const subscriptionsVsCancellation = [
-  { label: 'Jan', series: { subscriptions: 180, cancellations: 62 } },
-  { label: 'Feb', series: { subscriptions: 230, cancellations: 58 } },
-  { label: 'Mar', series: { subscriptions: 260, cancellations: 65 } },
-  { label: 'Apr', series: { subscriptions: 320, cancellations: 49 } },
-  { label: 'May', series: { subscriptions: 350, cancellations: 43 } },
-  { label: 'Jun', series: { subscriptions: 390, cancellations: 37 } },
-]

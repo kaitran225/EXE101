@@ -3,6 +3,7 @@ package app.together.auth.controller;
 import app.together.common.shared.constant.MessageConstants;
 import app.together.common.shared.dto.ApiResponse;
 import io.swagger.v3.oas.annotations.tags.Tag;
+import app.together.common.auth.dto.ApplyReferralRequest;
 import app.together.common.auth.dto.UserDto;
 import app.together.common.auth.dto.ChangePasswordRequest;
 import app.together.common.auth.dto.ConfirmPasswordResetRequest;
@@ -93,6 +94,16 @@ public class AuthController {
     public ResponseEntity<ApiResponse<String>> changePassword(@Valid @RequestBody ChangePasswordRequest request) {
         authService.changePasswordRequest(request.oldPassword(), request.newPassword());
         return ResponseEntity.ok(ApiResponse.ok(MessageConstants.MESSAGE_PASSWORD_CHANGE_SUCCESS));
+    }
+
+    @PostMapping("/referral/apply")
+    public ResponseEntity<ApiResponse<UserDto>> applyReferral(@Valid @RequestBody ApplyReferralRequest request) {
+        return ResponseEntity.ok(ok(authService.applyReferralForCurrentUser(request.code())));
+    }
+
+    @PostMapping("/referral/dismiss")
+    public ResponseEntity<ApiResponse<UserDto>> dismissReferralPrompt() {
+        return ResponseEntity.ok(ok(authService.dismissReferralPrompt()));
     }
 
 }

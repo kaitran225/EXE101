@@ -30,14 +30,14 @@ type PlanForm = {
 }
 
 const initialPlanForm: PlanForm = {
-  tierCode: 'PRO', name: '', description: '', priceVnd: '', durationDays: '30', isActive: true, isPopular: false, features: '',
+  tierCode: 'PERSONAL', name: '', description: '', priceVnd: '', durationDays: '30', isActive: true, isPopular: false, features: '',
 }
 
 const tierOptions = [
   { value: 'FREE', label: 'FREE' },
-  { value: 'PERSONAL', label: 'PLUS' },
-  { value: 'TEAMS', label: 'TEAM' },
+  { value: 'PERSONAL', label: 'PERSONAL' },
   { value: 'COMBO', label: 'COMBO' },
+  { value: 'TEAMS', label: 'TEAMS' },
 ]
 
 export default function AdminBilling() {
@@ -121,7 +121,7 @@ export default function AdminBilling() {
   const openEditPlan = (p: any) => {
     setPlanForm({
       planId: p.planId,
-      tierCode: p.tierCode ?? 'PRO',
+      tierCode: p.tierCode ?? 'PERSONAL',
       name: p.name ?? '',
       description: p.description ?? '',
       priceVnd: String(p.priceVnd ?? ''),
@@ -218,6 +218,7 @@ export default function AdminBilling() {
                 <TableRow>
                   <TableHeaderCell>{t('admin.billing.tier')}</TableHeaderCell>
                   <TableHeaderCell>{t('common.name')}</TableHeaderCell>
+                  <TableHeaderCell>{t('admin.billing.featuresColumn')}</TableHeaderCell>
                   <TableHeaderCell>{t('admin.billing.days')}</TableHeaderCell>
                   <TableHeaderCell>{t('admin.billing.priceVnd')}</TableHeaderCell>
                   <TableHeaderCell>{t('common.status')}</TableHeaderCell>
@@ -226,8 +227,14 @@ export default function AdminBilling() {
               </TableHead>
               <TableBody>
                 {plans.length === 0 ? (
-                  <TableRow><TableCell colSpan={6} className="text-center py-6 text-sm text-neutral-500">{t('admin.billing.noPlans')}</TableCell></TableRow>
-                ) : plans.map((p) => (
+                  <TableRow><TableCell colSpan={7} className="text-center py-6 text-sm text-neutral-500">{t('admin.billing.noPlans')}</TableCell></TableRow>
+                ) : plans.map((p) => {
+                  const features = Array.isArray(p.features)
+                    ? p.features.filter((f: unknown) => typeof f === 'string' && f.trim())
+                    : typeof p.features === 'string' && p.features.trim()
+                      ? p.features.split(',').map((f: string) => f.trim()).filter(Boolean)
+                      : []
+                  return (
                   <TableRow key={p.planId}>
                     <TableCell>{p.tierCode}</TableCell>
                     <TableCell>
@@ -237,12 +244,27 @@ export default function AdminBilling() {
                       </div>
                       {p.description && <div className="text-xs text-neutral-500 mt-0.5 line-clamp-1">{p.description}</div>}
                     </TableCell>
+                    <TableCell className="min-w-[200px] max-w-[320px]">
+                      {features.length === 0 ? (
+                        <span className="text-xs text-neutral-400">—</span>
+                      ) : (
+                        <ul className="flex flex-col gap-1">
+                          {features.map((feature: string) => (
+                            <li key={feature} className="text-xs text-neutral-700 leading-snug flex gap-1.5">
+                              <span className="text-success mt-0.5 shrink-0">•</span>
+                              <span>{feature}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      )}
+                    </TableCell>
                     <TableCell>{p.durationDays ?? 30}</TableCell>
                     <TableCell>{Number(p.priceVnd ?? 0).toLocaleString('vi-VN')}</TableCell>
                     <TableCell>{p.isActive === false ? t('common.inactive') : t('common.active')}</TableCell>
                     <TableCell className="text-right"><Button size="sm" variant="secondary" onClick={() => openEditPlan(p)}>{t('common.edit')}</Button></TableCell>
                   </TableRow>
-                ))}
+                  )
+                })}
               </TableBody>
             </Table>
           </div>

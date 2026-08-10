@@ -71,14 +71,16 @@ export const authApi = {
     return r.json()
   },
 
-  async register(email: string, password: string, fullName: string): Promise<ApiResponse<any>> {
+  async register(email: string, password: string, fullName: string, referralCode?: string): Promise<ApiResponse<any>> {
     if (useMock) {
       return Promise.resolve({ success: true })
     }
+    const body: Record<string, string> = { email, password, fullName }
+    if (referralCode?.trim()) body.referralCode = referralCode.trim()
     const r = await apiFetch('/api/v1/auth/register', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ email, password, fullName }),
+      body: JSON.stringify(body),
     })
     return r.json()
   },
@@ -110,14 +112,36 @@ export const authApi = {
     return r.json()
   },
 
-  async googleLogin(idToken: string): Promise<ApiResponse<{ accessToken: string; refreshToken: string }>> {
+  async googleLogin(idToken: string): Promise<ApiResponse<{ accessToken: string; refreshToken: string; isNewUser?: boolean }>> {
     if (useMock) {
-      return Promise.resolve({ success: true, data: { accessToken: 'mock-token', refreshToken: 'mock-refresh-token' } })
+      return Promise.resolve({ success: true, data: { accessToken: 'mock-token', refreshToken: 'mock-refresh-token', isNewUser: false } })
     }
     const r = await apiFetch('/api/v1/auth/google-login', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
       body: JSON.stringify({ idToken }),
+    })
+    return r.json()
+  },
+
+  async applyReferralCode(code: string): Promise<ApiResponse<any>> {
+    if (useMock) return Promise.resolve({ success: true, data: {} })
+    const r = await apiFetch('/api/v1/auth/referral/apply', {
+      method: 'POST',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getStoredToken()}`,
+      },
+      body: JSON.stringify({ code }),
+    })
+    return r.json()
+  },
+
+  async dismissReferralPrompt(): Promise<ApiResponse<any>> {
+    if (useMock) return Promise.resolve({ success: true, data: {} })
+    const r = await apiFetch('/api/v1/auth/referral/dismiss', {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
     })
     return r.json()
   },
@@ -346,6 +370,14 @@ export const workflowApi = {
   async getUsers(): Promise<ApiResponse<any[]>> {
     if (useMock) return Promise.resolve({ success: true, data: [] })
     const r = await apiFetch('/api/v1/users', {
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
+  async searchUsers(q: string): Promise<ApiResponse<any[]>> {
+    if (useMock) return Promise.resolve({ success: true, data: [] })
+    const qs = q.trim() ? `?q=${encodeURIComponent(q.trim())}` : ''
+    const r = await apiFetch(`/api/v1/users/search${qs}`, {
       headers: { Authorization: `Bearer ${getStoredToken()}` },
     })
     return r.json()
@@ -658,6 +690,19 @@ export const workflowApi = {
     })
     return r.json()
   },
+  async confirmPayOsPayment(orderCode: number): Promise<ApiResponse<{ paymentId: number; status: string; productType: string; message: string }>> {
+    if (useMock) {
+      return Promise.resolve({
+        success: true,
+        data: { paymentId: orderCode, status: 'PAID', productType: 'SUBSCRIPTION', message: 'Payment confirmed.' },
+      })
+    }
+    const r = await apiFetch(`/api/v1/workflow/payment/payos/confirm?orderCode=${orderCode}`, {
+      method: 'POST',
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
   async getCoinPackages(): Promise<ApiResponse<any[]>> {
     if (useMock) return Promise.resolve({ success: true, data: [] })
     const r = await apiFetch('/api/v1/workflow/payment/coin-packages', {
@@ -828,6 +873,39 @@ export const workflowApi = {
     })
     return r.json()
   },
+  async submitFeedback(payload: { rating: number; category: string; message: string }): Promise<ApiResponse<any>> {
+    if (useMock) return Promise.resolve({ success: true, data: { ...payload, feedbackId: Date.now(), status: 'NEW' } })
+    const r = await apiFetch('/api/v1/workflow/personal/feedback', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getStoredToken()}` },
+      body: JSON.stringify(payload),
+    })
+    return r.json()
+  },
+  async getMyFeedback(): Promise<ApiResponse<any[]>> {
+    if (useMock) return Promise.resolve({ success: true, data: [] })
+    const r = await apiFetch('/api/v1/workflow/personal/feedback/mine', {
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
+  async getAdminFeedback(status?: string): Promise<ApiResponse<any[]>> {
+    if (useMock) return Promise.resolve({ success: true, data: [] })
+    const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : ''
+    const r = await apiFetch(`/api/v1/workflow/personal/admin/feedback${qs}`, {
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
+  async updateAdminFeedbackStatus(feedbackId: number, status: string): Promise<ApiResponse<any>> {
+    if (useMock) return Promise.resolve({ success: true, data: { feedbackId, status } })
+    const r = await apiFetch(`/api/v1/workflow/personal/admin/feedback/${feedbackId}/status`, {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json', Authorization: `Bearer ${getStoredToken()}` },
+      body: JSON.stringify({ status }),
+    })
+    return r.json()
+  },
   async getAdminSupportConversations(): Promise<ApiResponse<any[]>> {
     if (useMock) return Promise.resolve({ success: true, data: [] })
     const r = await apiFetch('/api/v1/workflow/personal/admin/support/conversations', {
@@ -895,6 +973,14 @@ export const workflowApi = {
     })
     return r.json()
   },
+  async getAdminPaymentTransactions(status?: string): Promise<ApiResponse<any[]>> {
+    if (useMock) return Promise.resolve({ success: true, data: [] })
+    const qs = status && status !== 'all' ? `?status=${encodeURIComponent(status)}` : ''
+    const r = await apiFetch(`/api/v1/workflow/personal/admin/payment-transactions${qs}`, {
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
   async getAdminRevenueKpis(): Promise<ApiResponse<any>> {
     if (useMock) return Promise.resolve({ success: true, data: { totalRevenue: 0, totalTransactions: 0, currency: 'VND' } })
     const r = await apiFetch('/api/v1/workflow/personal/admin/revenue/kpis', {
@@ -905,6 +991,13 @@ export const workflowApi = {
   async getAdminRevenueOverTime(months = 6): Promise<ApiResponse<{ label: string; value: number }[]>> {
     if (useMock) return Promise.resolve({ success: true, data: [] })
     const r = await apiFetch(`/api/v1/workflow/personal/admin/revenue/over-time?months=${months}`, {
+      headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
+  async getAdminSubscriptionsVsCancellations(months = 6): Promise<ApiResponse<{ label: string; series: { subscriptions: number; cancellations: number } }[]>> {
+    if (useMock) return Promise.resolve({ success: true, data: [] })
+    const r = await apiFetch(`/api/v1/workflow/personal/admin/reports/subscriptions-vs-cancellations?months=${months}`, {
       headers: { Authorization: `Bearer ${getStoredToken()}` },
     })
     return r.json()
@@ -1071,6 +1164,35 @@ export const workflowApi = {
     const r = await apiFetch(`/api/v1/workflow/personal/schedules/${scheduleId}`, {
       method: 'DELETE',
       headers: { Authorization: `Bearer ${getStoredToken()}` },
+    })
+    return r.json()
+  },
+  async updateSchedule(
+    scheduleId: number,
+    title: string,
+    startTime: string,
+    endTime: string,
+    categoryId?: number,
+    description?: string,
+    location?: string,
+    isAllDay?: boolean,
+  ): Promise<ApiResponse<any>> {
+    if (useMock) return Promise.resolve({ success: true, data: { scheduleId, title } })
+    const r = await apiFetch(`/api/v1/workflow/personal/schedules/${scheduleId}`, {
+      method: 'PUT',
+      headers: {
+        'Content-Type': 'application/json',
+        Authorization: `Bearer ${getStoredToken()}`,
+      },
+      body: JSON.stringify({
+        title,
+        startTime,
+        endTime,
+        categoryId: categoryId ?? null,
+        description: description ?? null,
+        location: location ?? null,
+        isAllDay: !!isAllDay,
+      }),
     })
     return r.json()
   },

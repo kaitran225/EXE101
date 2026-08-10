@@ -33,6 +33,8 @@ export interface UserDto {
   updatedAt?: string | null
   skills?: string[] | null
   learningGoals?: string[] | null
+  referralCode?: string | null
+  referralPromptPending?: boolean | null
 }
 
 /** Full UserDto returned by auth /api/v1/users/me. */

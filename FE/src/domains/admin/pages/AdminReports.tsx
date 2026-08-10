@@ -2,7 +2,6 @@ import { useState, useEffect } from 'react'
 import { Button } from '../../../components/common'
 import { ChartContainer, BarChart, LineChart, useChartExport, usePdfExport } from '../charts'
 import { AdminKpiCard, AdminPageSection } from '../components'
-import { subscriptionsVsCancellation } from '../data/reportsData'
 import { workflowApi } from '../../../api/client'
 import { useTranslation } from '../../../contexts/LanguageContext'
 
@@ -19,6 +18,9 @@ export default function AdminReports() {
     { label: t('admin.reports.activeUsers'), value: '—', hint: t('common.loading') },
   ])
   const [newUsersByMonth, setNewUsersByMonth] = useState<{ label: string; value: number }[]>([])
+  const [subsVsCancel, setSubsVsCancel] = useState<
+    { label: string; series: { subscriptions: number; cancellations: number } }[]
+  >([])
 
   useEffect(() => {
     setKpis([
@@ -44,6 +46,27 @@ export default function AdminReports() {
         }
       })
       .catch((err) => console.error('Failed to load new users by month:', err))
+
+    workflowApi.getAdminSubscriptionsVsCancellations(6)
+      .then((res) => {
+        if (res.success && Array.isArray(res.data)) {
+          setSubsVsCancel(
+            res.data.map((row) => ({
+              label: row.label,
+              series: {
+                subscriptions: Number(row.series?.subscriptions ?? 0),
+                cancellations: Number(row.series?.cancellations ?? 0),
+              },
+            })),
+          )
+        } else {
+          setSubsVsCancel([])
+        }
+      })
+      .catch((err) => {
+        console.error('Failed to load subscriptions vs cancellations:', err)
+        setSubsVsCancel([])
+      })
   }, [t])
 
   const rangeSubtitle = t('admin.reports.pdfRange', { from: fromDate, to: toDate })
@@ -97,10 +120,6 @@ export default function AdminReports() {
             <BarChart data={newUsersByMonth} />
           </ChartContainer>
         </div>
-        {/* Still mock: the backend has no subscription/cancellation lifecycle tracking yet —
-            payment_transactions only records generic purchases, with no way to distinguish a
-            new subscription from a coin top-up or to record a cancellation event at all. Wiring
-            this up for real requires adding that tracking first, not just an API call. */}
         <div ref={subExport.chartRef}>
           <ChartContainer
             title={t('admin.reports.subsVsCancel')}
@@ -119,7 +138,7 @@ export default function AdminReports() {
               {t('admin.reports.subsVsCancelNote')}
             </p>
             <LineChart
-              data={subscriptionsVsCancellation}
+              data={subsVsCancel}
               series={[
                 { key: 'subscriptions', label: t('admin.reports.subscriptions'), color: '#8FC766' },
                 { key: 'cancellations', label: t('admin.reports.cancellations'), color: '#DE6B38' },

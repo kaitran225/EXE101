@@ -43,7 +43,9 @@ import {
   Transaction,
   Subscription,
   Shop,
+  PaymentResult,
   ContactSupport,
+  Feedback,
   AdminAccountSettings,
   AdminOverview,
   AdminUserManagement,
@@ -53,6 +55,8 @@ import {
   AdminRevenue,
   AdminSupport,
   AdminBilling,
+  AdminTransactions,
+  AdminFeedback,
 } from './pages/app'
 
 const STANDALONE_PATHS = ['/callback', '/welcome', '/sign-up', '/confirm-mail', '/reset-password', '/verify-email', '/check-email', '/debug']
@@ -83,7 +87,7 @@ export default function App() {
   const location = useLocation()
   const { isAuthenticated, isAuthReady, user } = useAuth()
   const isStandalone = STANDALONE_PATHS.includes(location.pathname)
-  const defaultAuthedRoute = user?.systemRole === 'ADMIN' ? '/admin' : '/dashboard'
+  const defaultAuthedRoute = user?.systemRole === 'ADMIN' ? '/admin/overview' : '/dashboard'
 
   return (
     <div className={isStandalone ? 'min-h-screen' : ''}>
@@ -109,7 +113,16 @@ export default function App() {
         <Route path="/verify-email" element={<AuthLayout><VerifyEmail /></AuthLayout>} />
         <Route path="/check-email" element={<AuthLayout><CheckEmail /></AuthLayout>} />
         <Route path="/debug" element={<DebugComponents />} />
-        <Route path="/dashboard" element={<ProtectedDashboardRoute element={<Dashboard />} />} />
+        <Route
+          path="/dashboard"
+          element={
+            isAuthReady && user?.systemRole === 'ADMIN' ? (
+              <Navigate to="/admin/overview" replace />
+            ) : (
+              <ProtectedDashboardRoute element={<Dashboard />} />
+            )
+          }
+        />
         <Route path="/study-rooms" element={<ProtectedDashboardRoute element={<StudyRoomDiscovery />} />} />
         <Route path="/study-rooms/create" element={<ProtectedDashboardRoute element={<CreateRoom />} />} />
         <Route path="/study-rooms/create-new" element={<ProtectedDashboardRoute element={<CreateNewRoomStudy />} />} />
@@ -140,7 +153,9 @@ export default function App() {
         <Route path="/transaction" element={<ProtectedDashboardRoute element={<Transaction />} />} />
         <Route path="/subscription" element={<ProtectedDashboardRoute element={<Subscription />} />} />
         <Route path="/shop" element={<ProtectedDashboardRoute element={<Shop />} />} />
+        <Route path="/billing/payment-result" element={<ProtectedDashboardRoute element={<PaymentResult />} />} />
         <Route path="/support" element={<ProtectedDashboardRoute element={<ContactSupport />} />} />
+        <Route path="/feedback" element={<ProtectedDashboardRoute element={<Feedback />} />} />
         <Route path="/admin" element={<Navigate to="/admin/overview" replace />} />
         <Route path="/admin/overview" element={<AdminRoute element={<AdminOverview />} />} />
         <Route path="/admin/users-management" element={<AdminRoute element={<AdminUserManagement />} />} />
@@ -148,7 +163,9 @@ export default function App() {
         <Route path="/admin/social-rooms" element={<AdminRoute element={<AdminSocialRooms />} />} />
         <Route path="/admin/reports" element={<AdminRoute element={<AdminReports />} />} />
         <Route path="/admin/revenue" element={<AdminRoute element={<AdminRevenue />} />} />
+        <Route path="/admin/transactions" element={<AdminRoute element={<AdminTransactions />} />} />
         <Route path="/admin/support" element={<AdminRoute element={<AdminSupport />} />} />
+        <Route path="/admin/feedback" element={<AdminRoute element={<AdminFeedback />} />} />
         <Route path="/admin/billing" element={<AdminRoute element={<AdminBilling />} />} />
         <Route path="/admin/account" element={<AdminRoute element={<AdminAccountSettings />} />} />
       </Routes>

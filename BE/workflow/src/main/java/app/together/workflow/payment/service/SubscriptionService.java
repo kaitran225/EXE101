@@ -55,7 +55,8 @@ public class SubscriptionService {
      */
     public SubscriptionResponse applyPaidPlan(String userSso, SubscriptionPlan plan) {
         requireUserSso(userSso);
-        String targetTier = plan.getTierCode().trim().toUpperCase();
+        // Canonicalize so seed/legacy PRO/PLUS/TEAM still land on PERSONAL/COMBO/TEAMS
+        String targetTier = app.together.common.auth.enums.UserTier.parse(plan.getTierCode()).code();
         int durationDays = plan.getDurationDays() != null && plan.getDurationDays() > 0
                 ? plan.getDurationDays()
                 : 30;
@@ -65,7 +66,8 @@ public class SubscriptionService {
 
         Instant currentExpiry = user.getPlanExpiresAt();
         Instant newExpiry;
-        if (currentExpiry != null && currentExpiry.isAfter(Instant.now()) && targetTier.equals(user.getPlanType())) {
+        String currentTier = app.together.common.auth.enums.UserTier.parse(user.getPlanType()).code();
+        if (currentExpiry != null && currentExpiry.isAfter(Instant.now()) && targetTier.equals(currentTier)) {
             newExpiry = currentExpiry.plus(durationDays, ChronoUnit.DAYS);
         } else {
             newExpiry = Instant.now().plus(durationDays, ChronoUnit.DAYS);

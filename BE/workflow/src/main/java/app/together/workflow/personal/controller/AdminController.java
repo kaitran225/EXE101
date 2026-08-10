@@ -12,10 +12,13 @@ import app.together.workflow.personal.dto.AdminUserDtos.AdminUserResponse;
 import app.together.workflow.personal.dto.AdminUserDtos.CreateUserRequest;
 import app.together.workflow.personal.dto.AdminUserDtos.UpdateUserProfileRequest;
 import app.together.workflow.personal.dto.AdminUserDtos.UpdateUserRoleRequest;
+import app.together.workflow.personal.dto.FeedbackDtos.FeedbackResponse;
+import app.together.workflow.personal.dto.FeedbackDtos.UpdateFeedbackStatusRequest;
 import app.together.workflow.personal.dto.SupportDtos.SendSupportMessageRequest;
 import app.together.workflow.personal.dto.SupportDtos.SupportConversationResponse;
 import app.together.workflow.personal.dto.SupportDtos.SupportMessageResponse;
 import app.together.workflow.personal.service.AdminService;
+import app.together.workflow.personal.service.FeedbackService;
 import app.together.workflow.personal.service.SupportService;
 import lombok.RequiredArgsConstructor;
 import org.springframework.web.bind.annotation.*;
@@ -29,6 +32,7 @@ public class AdminController {
 
     private final AdminService adminService;
     private final SupportService supportService;
+    private final FeedbackService feedbackService;
 
     // --- CẤU HÌNH THAM SỐ HỆ THỐNG ---
     @PostMapping("/configs")
@@ -113,6 +117,13 @@ public class AdminController {
         return ApiResponse.ok(adminService.getAllRoomsForAdmin());
     }
 
+    // --- ADMIN PAYMENT TRANSACTIONS ---
+    @GetMapping("/payment-transactions")
+    public ApiResponse<List<java.util.Map<String, Object>>> listPaymentTransactions(
+            @RequestParam(value = "status", required = false) String status) {
+        return ApiResponse.ok(adminService.listPaymentTransactions(status));
+    }
+
     // --- ADMIN REVENUE KPIs ---
     @GetMapping("/revenue/kpis")
     public ApiResponse<java.util.Map<String, Object>> getRevenueKpis() {
@@ -123,6 +134,12 @@ public class AdminController {
     public ApiResponse<List<java.util.Map<String, Object>>> getRevenueOverTime(
             @RequestParam(value = "months", defaultValue = "6") int months) {
         return ApiResponse.ok(adminService.getRevenueOverTime(months));
+    }
+
+    @GetMapping("/reports/subscriptions-vs-cancellations")
+    public ApiResponse<List<java.util.Map<String, Object>>> getSubscriptionsVsCancellations(
+            @RequestParam(value = "months", defaultValue = "6") int months) {
+        return ApiResponse.ok(adminService.getSubscriptionsVsCancellations(months));
     }
 
     @GetMapping("/revenue/distribution")
@@ -184,6 +201,21 @@ public class AdminController {
             @RequestBody SendSupportMessageRequest request) {
         String adminSso = SecurityUtils.requireCurrentUserSso();
         return ApiResponse.ok(supportService.sendMessageAsAdmin(userSso, request.message(), adminSso));
+    }
+
+    // --- ADMIN FEEDBACK ---
+    @GetMapping("/feedback")
+    public ApiResponse<List<FeedbackResponse>> listFeedback(
+            @RequestParam(value = "status", required = false) String status) {
+        return ApiResponse.ok(feedbackService.listForAdmin(status));
+    }
+
+    @PatchMapping("/feedback/{feedbackId}/status")
+    public ApiResponse<FeedbackResponse> updateFeedbackStatus(
+            @PathVariable Long feedbackId,
+            @RequestBody UpdateFeedbackStatusRequest request) {
+        String adminSso = SecurityUtils.requireCurrentUserSso();
+        return ApiResponse.ok(feedbackService.updateStatus(feedbackId, request.status(), adminSso));
     }
 
     // --- ADMIN MODERATION & REPORTS ---

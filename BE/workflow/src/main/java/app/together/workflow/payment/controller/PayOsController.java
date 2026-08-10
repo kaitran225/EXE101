@@ -29,6 +29,17 @@ public class PayOsController {
         return ApiResponse.ok("success");
     }
 
+    /**
+     * Called by the browser return URL after PayOS checkout — fulfills payment if PayOS
+     * reports PAID (covers cases where webhook never reached the home server).
+     */
+    @PostMapping("/payos/confirm")
+    public ApiResponse<PaymentDtos.PaymentConfirmResponse> confirmPayment(
+            @RequestParam("orderCode") Long orderCode) {
+        String currentUserSso = SecurityUtils.requireCurrentUserSso();
+        return ApiResponse.ok(payOsService.confirmPayment(currentUserSso, orderCode));
+    }
+
     @GetMapping("/coin-packages")
     public ApiResponse<List<CoinPackageDto>> getCoinPackages() {
         return ApiResponse.ok(payOsService.getActiveCoinPackages());

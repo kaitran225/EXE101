@@ -1,9 +1,10 @@
-import { useState, useEffect } from 'react'
+import { useState, useEffect, useMemo } from 'react'
 import { Button } from '../../../components/common'
 import { ChartContainer, LineChart, PieChart, useChartExport, usePdfExport } from '../charts'
 import { AdminKpiCard, AdminPageSection } from '../components'
 import { workflowApi } from '../../../api/client'
 import { useTranslation } from '../../../contexts/LanguageContext'
+import { mapPlanDistribution, PLAN_LEGEND } from '../utils/planTier'
 
 export default function AdminOverview() {
   const { t } = useTranslation()
@@ -16,7 +17,17 @@ export default function AdminOverview() {
     { label: t('admin.overview.activeUsers'), value: '—', hint: t('common.loading') },
   ])
   const [userGrowthSeries, setUserGrowthSeries] = useState<{ label: string; series: { users: number } }[]>([])
-  const [planDistribution, setPlanDistribution] = useState<{ label: string; value: number }[]>([])
+  const [planDistributionRaw, setPlanDistributionRaw] = useState<{ label: string; value: number }[]>([])
+
+  const planDistribution = useMemo(
+    () => mapPlanDistribution(planDistributionRaw, t),
+    [planDistributionRaw, t],
+  )
+  const planLegend = useMemo(() => PLAN_LEGEND(t), [t])
+  const pieColors = useMemo(
+    () => planDistribution.map((d) => d.color),
+    [planDistribution],
+  )
 
   useEffect(() => {
     setKpis([
@@ -46,7 +57,7 @@ export default function AdminOverview() {
     workflowApi.getAdminPlanDistribution()
       .then((res) => {
         if (res.success && res.data) {
-          setPlanDistribution(res.data)
+          setPlanDistributionRaw(res.data)
         }
       })
       .catch((err) => console.error('Failed to load plan distribution:', err))
@@ -90,7 +101,7 @@ export default function AdminOverview() {
                 variant="secondary"
                 onClick={() =>
                   exportSingleChartPdf(growthExport.chartRef.current, {
-                    title: t('admin.overview.userGrowthPdf'),
+                    title: t('admin.overview.userGrowth'),
                     subtitle: t('admin.overview.userGrowthSubtitle'),
                   })
                 }
@@ -125,13 +136,12 @@ export default function AdminOverview() {
                 {t('common.exportPdf')}
               </Button>
             }
-            legend={[
-              { label: t('admin.planBasic'), color: '#8FC766' },
-              { label: t('admin.planPro'), color: '#5CB5F2' },
-              { label: t('admin.planPremium'), color: '#A896F2' },
-            ]}
+            legend={planLegend}
           >
-            <PieChart data={planDistribution} colors={['#8FC766', '#5CB5F2', '#A896F2']} />
+            <PieChart
+              data={planDistribution.map(({ label, value }) => ({ label, value }))}
+              colors={pieColors.length ? pieColors : planLegend.map((l) => l.color)}
+            />
           </ChartContainer>
         </div>
       </div>

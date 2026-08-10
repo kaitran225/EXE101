@@ -145,7 +145,7 @@ export default function MeetingLobby() {
             <Card className="p-3 md:p-4">
               <p className="text-[10px] uppercase tracking-wide text-neutral-500">{t('meetings.dailyGoal')}</p>
               <p className="text-lg font-bold text-neutral-900 dark:text-highlight">
-                {user?.planType === 'PREMIUM' || user?.planType === 'TEAM' || user?.planType === 'COMBO' ? '8h' : '2h'}
+                {user?.planType === 'PERSONAL' || user?.planType === 'TEAMS' || user?.planType === 'COMBO' || user?.planType === 'TEAM' || user?.planType === 'PLUS' || user?.planType === 'PRO' || user?.planType === 'PREMIUM' ? '8h' : '2h'}
               </p>
             </Card>
           </div>

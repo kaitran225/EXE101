@@ -16,8 +16,9 @@ export { MeetAi, AiSupport, Quizlet, QuizletResult } from '../../domains/ai'
 export { ProfileWithSidebar, PublicProfile, Personalize, Personalize2, Personalize3 } from '../../domains/profile'
 export { Calendar } from '../../domains/calendar'
 export { Notification } from '../../domains/notifications'
-export { Transaction, Subscription, Shop } from '../../domains/billing'
+export { Transaction, Subscription, Shop, PaymentResult } from '../../domains/billing'
 export { ContactSupport } from '../../domains/support'
+export { Feedback } from '../../domains/feedback'
 export {
   AdminDashboard,
   AdminAccountSettings,
@@ -29,4 +30,6 @@ export {
   AdminRevenue,
   AdminSupport,
   AdminBilling,
+  AdminTransactions,
+  AdminFeedback,
 } from '../../domains/admin'

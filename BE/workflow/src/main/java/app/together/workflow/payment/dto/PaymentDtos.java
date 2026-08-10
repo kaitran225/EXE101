@@ -2,6 +2,7 @@ package app.together.workflow.payment.dto;
 
 import java.math.BigDecimal;
 import java.time.Instant;
+import java.util.Map;
 
 public final class PaymentDtos {
 
@@ -16,21 +17,25 @@ public final class PaymentDtos {
     ) {
     }
 
+    /**
+     * PayOS webhook body. {@code data} is kept as a map so HMAC covers every field
+     * PayOS sends (accountNumber, currency, transactionDateTime, …).
+     */
     public record PayOsWebhookPayload(
             String code,
+            String desc,
+            Boolean success,
             String checkoutUrl,
-            PayOsWebhookData data,
+            Map<String, Object> data,
             String signature
     ) {
     }
 
-    public record PayOsWebhookData(
-            Long orderCode,
-            Integer amount,
-            String description,
-            String reference,
-            String paymentLinkId,
-            String status
+    public record PaymentConfirmResponse(
+            Long paymentId,
+            String status,
+            String productType,
+            String message
     ) {
     }
 

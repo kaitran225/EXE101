@@ -40,7 +40,7 @@ export default function Welcome() {
   const native = isNativeApp()
 
   const resolvePostLoginPath = (role?: string | null) => {
-    const fallback = role === 'ADMIN' ? '/admin' : '/dashboard'
+    const fallback = role === 'ADMIN' ? '/admin/overview' : '/dashboard'
     const fromState = (location.state as { from?: string } | null)?.from
     if (fromState && fromState.startsWith('/') && !fromState.startsWith('//')) {
       if (
@@ -68,6 +68,13 @@ export default function Welcome() {
         return
       }
       setError('')
+      if (result.isNewUser || result.user?.referralPromptPending) {
+        try {
+          sessionStorage.setItem('show_referral_prompt', '1')
+        } catch {
+          // ignore
+        }
+      }
       navigate(resolvePostLoginPath(result.user?.systemRole), { replace: true })
     },
     // eslint-disable-next-line react-hooks/exhaustive-deps

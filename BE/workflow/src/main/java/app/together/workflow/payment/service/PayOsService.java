@@ -236,47 +236,168 @@ public class PayOsService {
      * Xử lý Webhook (Callback) tự động gọi về khi chuyển khoản thành công.
      */
     public void handlePayOsWebHook(PayOsWebhookPayload payload) {
-        // 1. Kiểm tra chữ ký bảo mật từ Webhook PayOS
+        if (payload == null || payload.data() == null) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID);
+        }
+        // 1. Kiểm tra chữ ký bảo mật từ Webhook PayOS (hash toàn bộ field trong data)
         if (!verifyWebhookSignature(payload.data(), payload.signature())) {
             log.warn("DETECTED MALICIOUS WEBHOOK CALL - SIGNATURE MISMATCH!");
             throw new BadRequestException(MessageConstants.MESSAGE_SIGNATURE_INVALID, payload.signature());
         }
 
-        PayOsWebhookData data = payload.data();
-        PaymentTransaction transaction = paymentTransactionRepository.findById(data.orderCode())
-                .orElseThrow(() -> new ResourceNotFoundException(MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID, data.orderCode()));
-
-        if (TransactionType.PAID.name().equals(data.status()) && PaymentStatus.PENDING.name().equals(transaction.getStatus())) {
-            Instant now = Instant.now();
-
-            // 2. Chuyển trạng thái giao dịch sang PAID (giữ string PAID để tương thích revenue admin)
-            transaction.setStatus(TransactionType.PAID.name());
-            transaction.setPaidAt(now);
-            paymentTransactionRepository.save(transaction);
-
-            String productType = "COIN_PACKAGE";
-            Long planId = null;
-            try {
-                if (transaction.getMetadata() != null && !transaction.getMetadata().isBlank()) {
-                    @SuppressWarnings("unchecked")
-                    Map<String, Object> meta = objectMapper.readValue(transaction.getMetadata(), Map.class);
-                    if (meta.get("productType") != null) {
-                        productType = String.valueOf(meta.get("productType"));
-                    }
-                    if (meta.get("planId") != null) {
-                        planId = Long.valueOf(String.valueOf(meta.get("planId")));
-                    }
-                }
-            } catch (Exception e) {
-                log.warn("Unable to parse payment metadata for #{}: {}", transaction.getPaymentId(), e.getMessage());
-            }
-
-            if ("SUBSCRIPTION".equalsIgnoreCase(productType)) {
-                fulfillSubscriptionPayment(transaction, planId);
-            } else {
-                fulfillCoinPayment(transaction, now);
-            }
+        Long orderCode = toLong(payload.data().get("orderCode"));
+        if (orderCode == null) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID);
         }
+        String payosStatus = payload.data().get("status") != null
+                ? String.valueOf(payload.data().get("status"))
+                : null;
+
+        fulfillIfPaid(orderCode, payosStatus);
+    }
+
+    /**
+     * Browser return-URL fallback: query PayOS for the payment link status and fulfill
+     * if PAID. Idempotent when the webhook already processed the order.
+     */
+    public PaymentDtos.PaymentConfirmResponse confirmPayment(String userSso, Long orderCode) {
+        requireUserSso(userSso);
+        if (orderCode == null) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID);
+        }
+
+        PaymentTransaction transaction = paymentTransactionRepository.findById(orderCode)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID, orderCode));
+
+        if (!userSso.equals(transaction.getUserSso())) {
+            throw new BadRequestException(MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID);
+        }
+
+        String productType = readProductType(transaction);
+
+        if (TransactionType.PAID.name().equals(transaction.getStatus())) {
+            return new PaymentDtos.PaymentConfirmResponse(
+                    transaction.getPaymentId(),
+                    transaction.getStatus(),
+                    productType,
+                    "Payment already recorded.");
+        }
+
+        if (!PaymentStatus.PENDING.name().equals(transaction.getStatus())) {
+            return new PaymentDtos.PaymentConfirmResponse(
+                    transaction.getPaymentId(),
+                    transaction.getStatus(),
+                    productType,
+                    "Payment is not pending.");
+        }
+
+        String payosStatus = fetchPayOsPaymentStatus(transaction);
+        if (!TransactionType.PAID.name().equalsIgnoreCase(payosStatus)) {
+            return new PaymentDtos.PaymentConfirmResponse(
+                    transaction.getPaymentId(),
+                    transaction.getStatus(),
+                    productType,
+                    "Payment not completed yet (PayOS status=" + payosStatus + ").");
+        }
+
+        fulfillIfPaid(orderCode, TransactionType.PAID.name());
+
+        PaymentTransaction refreshed = paymentTransactionRepository.findById(orderCode).orElse(transaction);
+        return new PaymentDtos.PaymentConfirmResponse(
+                refreshed.getPaymentId(),
+                refreshed.getStatus(),
+                productType,
+                "Payment confirmed.");
+    }
+
+    private void fulfillIfPaid(Long orderCode, String payosStatus) {
+        PaymentTransaction transaction = paymentTransactionRepository.findById(orderCode)
+                .orElseThrow(() -> new ResourceNotFoundException(
+                        MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID, orderCode));
+
+        if (!TransactionType.PAID.name().equalsIgnoreCase(payosStatus)) {
+            log.info("PayOS callback for #{} ignored — status={}", orderCode, payosStatus);
+            return;
+        }
+        if (!PaymentStatus.PENDING.name().equals(transaction.getStatus())) {
+            log.info("PayOS payment #{} already processed (status={})", orderCode, transaction.getStatus());
+            return;
+        }
+
+        Instant now = Instant.now();
+        transaction.setStatus(TransactionType.PAID.name());
+        transaction.setPaidAt(now);
+        paymentTransactionRepository.save(transaction);
+
+        String productType = readProductType(transaction);
+        Long planId = readPlanId(transaction);
+
+        if ("SUBSCRIPTION".equalsIgnoreCase(productType)) {
+            fulfillSubscriptionPayment(transaction, planId);
+        } else {
+            fulfillCoinPayment(transaction, now);
+        }
+    }
+
+    private String fetchPayOsPaymentStatus(PaymentTransaction transaction) {
+        String id = transaction.getPaymentGatewayId();
+        if (id == null || id.isBlank()) {
+            id = String.valueOf(transaction.getPaymentId());
+        }
+        try {
+            RestClient restClient = RestClient.create();
+            @SuppressWarnings("unchecked")
+            Map<String, Object> payosResponse = restClient.get()
+                    .uri(uriPayos + "/" + id)
+                    .header("x-client-id", payosClient)
+                    .header("x-api-key", payosApiKey)
+                    .retrieve()
+                    .body(Map.class);
+
+            if (payosResponse == null) {
+                return "UNKNOWN";
+            }
+            Object dataObj = payosResponse.get("data");
+            if (dataObj instanceof Map<?, ?> data) {
+                Object status = data.get("status");
+                return status != null ? String.valueOf(status) : "UNKNOWN";
+            }
+            return "UNKNOWN";
+        } catch (Exception e) {
+            log.error("Failed to query PayOS payment status for #{}: {}", transaction.getPaymentId(), e.getMessage());
+            throw new BadRequestException(MessageConstants.MESSAGE_PAYMENT_TRANSACTION_INVALID);
+        }
+    }
+
+    private String readProductType(PaymentTransaction transaction) {
+        try {
+            if (transaction.getMetadata() != null && !transaction.getMetadata().isBlank()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> meta = objectMapper.readValue(transaction.getMetadata(), Map.class);
+                if (meta.get("productType") != null) {
+                    return String.valueOf(meta.get("productType"));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Unable to parse payment metadata for #{}: {}", transaction.getPaymentId(), e.getMessage());
+        }
+        return "COIN_PACKAGE";
+    }
+
+    private Long readPlanId(PaymentTransaction transaction) {
+        try {
+            if (transaction.getMetadata() != null && !transaction.getMetadata().isBlank()) {
+                @SuppressWarnings("unchecked")
+                Map<String, Object> meta = objectMapper.readValue(transaction.getMetadata(), Map.class);
+                if (meta.get("planId") != null) {
+                    return Long.valueOf(String.valueOf(meta.get("planId")));
+                }
+            }
+        } catch (Exception e) {
+            log.warn("Unable to parse planId for #{}: {}", transaction.getPaymentId(), e.getMessage());
+        }
+        return null;
     }
 
     private void fulfillSubscriptionPayment(PaymentTransaction transaction, Long planId) {
@@ -339,24 +460,39 @@ public class PayOsService {
                     transaction.getPaymentId(), coins, transaction.getUserSso());
     }
 
-    private boolean verifyWebhookSignature(PayOsWebhookData data, String signature) {
-        Map<String, Object> sortedMap = new TreeMap<>();
-        sortedMap.put("amount", data.amount());
-        sortedMap.put("accountNumber", "");
-        sortedMap.put("description", data.description());
-        sortedMap.put("orderCode", data.orderCode());
-        sortedMap.put("paymentLinkId", data.paymentLinkId());
-        sortedMap.put("reference", data.reference());
-        sortedMap.put("status", data.status());
+    /**
+     * PayOS signs the entire {@code data} object (sorted keys, null → empty string).
+     */
+    private boolean verifyWebhookSignature(Map<String, Object> data, String signature) {
+        if (signature == null || signature.isBlank() || data == null) {
+            return false;
+        }
+        Map<String, String> sortedMap = new TreeMap<>();
+        data.forEach((key, value) -> sortedMap.put(key, value == null ? "" : String.valueOf(value)));
 
         StringBuilder rawData = new StringBuilder();
         sortedMap.forEach((key, value) -> {
             if (rawData.length() > 0) rawData.append("&");
-            rawData.append(key).append("=").append(value != null ? value : "");
+            rawData.append(key).append("=").append(value);
         });
 
         String calculatedSignature = hmacSha256(rawData.toString(), payosChecksumKey);
-        return calculatedSignature.equals(signature);
+        boolean ok = calculatedSignature.equalsIgnoreCase(signature);
+        if (!ok) {
+            log.warn("PayOS webhook signature mismatch. expected={} actual={} raw={}",
+                    calculatedSignature, signature, rawData);
+        }
+        return ok;
+    }
+
+    private static Long toLong(Object value) {
+        if (value == null) return null;
+        if (value instanceof Number n) return n.longValue();
+        try {
+            return Long.valueOf(String.valueOf(value));
+        } catch (NumberFormatException e) {
+            return null;
+        }
     }
 
     private String hmacSha256(String data, String key) {

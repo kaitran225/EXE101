@@ -38,7 +38,7 @@ type AuthContextValue = {
   isAuthReady: boolean
   isAdmin: boolean
   login: (input: LoginInput) => Promise<{ ok: boolean; error?: string; user?: UserDto }>
-  loginWithGoogle: (idToken: string) => Promise<{ ok: boolean; error?: string; user?: UserDto }>
+  loginWithGoogle: (idToken: string) => Promise<{ ok: boolean; error?: string; user?: UserDto; isNewUser?: boolean }>
   logout: () => void
   refreshUsers: () => void
   refreshProfile: () => Promise<void>
@@ -131,20 +131,20 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
       const mockUser = listUsers().find((u) => u.role === 'USER') || listUsers()[0]
       const mapped = mapToUserDto(mockUser)
       setUser(mapped)
-      return { ok: true, user: mapped }
+      return { ok: true, user: mapped, isNewUser: false }
     }
 
     try {
       const res = await authApi.googleLogin(idToken)
       if (res.success && res.data?.accessToken) {
-        const { accessToken, refreshToken } = res.data
+        const { accessToken, refreshToken, isNewUser } = res.data
         setStoredToken(accessToken)
         localStorage.setItem('refresh_token', refreshToken)
         const profileRes = await authApi.me(accessToken)
         if (profileRes.success && profileRes.data) {
           const mappedUser = mapToUserDto(profileRes.data)
           setUser(mappedUser)
-          return { ok: true, user: mappedUser }
+          return { ok: true, user: mappedUser, isNewUser: !!isNewUser }
         }
       }
       return { ok: false, error: res.message || 'Google Login failed.' }

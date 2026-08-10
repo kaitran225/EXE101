@@ -30,7 +30,7 @@ export default function Callback() {
       .then((data) => {
         if (data.access_token) {
           setStoredToken(data.access_token)
-          navigate('/dashboard', { replace: true })
+          navigate('/', { replace: true })
         } else {
           setError(data.error_description || 'Token exchange failed')
         }

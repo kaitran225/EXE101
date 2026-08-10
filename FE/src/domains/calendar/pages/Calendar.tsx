@@ -60,8 +60,35 @@ export default function Calendar() {
   const [newCategoryId, setNewCategoryId] = useState<number | undefined>(undefined)
   const [newLocation, setNewLocation] = useState('')
 
-  // Event Detail State
+  // Event Detail / Edit State
   const [selectedEvent, setSelectedEvent] = useState<any | null>(null)
+  const [editTitle, setEditTitle] = useState('')
+  const [editDesc, setEditDesc] = useState('')
+  const [editStart, setEditStart] = useState('')
+  const [editEnd, setEditEnd] = useState('')
+  const [editLocation, setEditLocation] = useState('')
+  const [editCategoryId, setEditCategoryId] = useState<number | undefined>(undefined)
+  const [savingEvent, setSavingEvent] = useState(false)
+  const [editError, setEditError] = useState('')
+
+  const toLocalInputValue = (iso?: string) => {
+    if (!iso) return ''
+    const d = new Date(iso)
+    if (Number.isNaN(d.getTime())) return ''
+    const pad = (n: number) => String(n).padStart(2, '0')
+    return `${d.getFullYear()}-${pad(d.getMonth() + 1)}-${pad(d.getDate())}T${pad(d.getHours())}:${pad(d.getMinutes())}`
+  }
+
+  const openEventDetails = (ev: any) => {
+    setSelectedEvent(ev)
+    setEditError('')
+    setEditTitle(ev.title || '')
+    setEditDesc(ev.description || '')
+    setEditLocation(ev.location || '')
+    setEditCategoryId(ev.categoryId ?? undefined)
+    setEditStart(toLocalInputValue(ev.startTime))
+    setEditEnd(toLocalInputValue(ev.endTime))
+  }
 
   const fetchSchedules = async () => {
     setLoading(true)
@@ -324,7 +351,7 @@ export default function Calendar() {
                           key={j}
                           onClick={(e) => {
                             e.stopPropagation()
-                            setSelectedEvent(ev)
+                            openEventDetails(ev)
                           }}
                           className={`px-2 py-1 rounded-md text-[11px] leading-tight truncate cursor-pointer select-none active:scale-95 transition-transform ${EVENT_STYLES[ev.type as 'class' | 'deadline' | 'meeting' | 'today']}`}
                           title={ev.title}
@@ -517,46 +544,145 @@ export default function Calendar() {
         </Modal>
       )}
 
-      {/* Event Details Modal */}
+      {/* Event Details / Edit Modal */}
       {selectedEvent && (
         <Modal
           open={!!selectedEvent}
           onClose={() => setSelectedEvent(null)}
-          title={t('calendar.eventDetails')}
+          title={selectedEvent.isMock ? t('calendar.eventDetails') : t('calendar.editEvent')}
         >
-          <div className="space-y-4">
-            <div>
-              <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('common.title')}</label>
-              <p className="text-sm font-bold text-neutral-900">{selectedEvent.title}</p>
+          {selectedEvent.isMock || !selectedEvent.id ? (
+            <div className="space-y-4">
+              <div>
+                <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('common.title')}</label>
+                <p className="text-sm font-bold text-neutral-900">{selectedEvent.title}</p>
+              </div>
+              {selectedEvent.description && (
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.description')}</label>
+                  <p className="text-sm text-neutral-700 whitespace-pre-wrap">{selectedEvent.description}</p>
+                </div>
+              )}
+              {selectedEvent.startTime && (
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.time')}</label>
+                  <p className="text-sm text-neutral-700">
+                    {new Date(selectedEvent.startTime).toLocaleString()} -{' '}
+                    {selectedEvent.endTime ? new Date(selectedEvent.endTime).toLocaleString() : ''}
+                  </p>
+                </div>
+              )}
+              {selectedEvent.location && (
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.location')}</label>
+                  <p className="text-sm text-neutral-700">{selectedEvent.location}</p>
+                </div>
+              )}
+              <div className="flex justify-end gap-2 pt-4 border-t border-neutral-100">
+                <Button variant="secondary" size="sm" onClick={() => setSelectedEvent(null)}>
+                  {t('common.close')}
+                </Button>
+              </div>
             </div>
-            {selectedEvent.description && (
+          ) : (
+            <form
+              className="space-y-4"
+              onSubmit={async (e) => {
+                e.preventDefault()
+                setEditError('')
+                if (!editTitle.trim()) {
+                  setEditError(t('calendar.titleRequired'))
+                  return
+                }
+                if (!editStart || !editEnd) {
+                  setEditError(t('calendar.timesRequired'))
+                  return
+                }
+                const startIso = new Date(editStart).toISOString()
+                const endIso = new Date(editEnd).toISOString()
+                if (new Date(endIso) <= new Date(startIso)) {
+                  setEditError(t('calendar.endAfterStart'))
+                  return
+                }
+                setSavingEvent(true)
+                try {
+                  const res = await workflowApi.updateSchedule(
+                    selectedEvent.id,
+                    editTitle.trim(),
+                    startIso,
+                    endIso,
+                    editCategoryId,
+                    editDesc || undefined,
+                    editLocation || undefined,
+                    false,
+                  )
+                  if (res.success) {
+                    await fetchSchedules()
+                    setSelectedEvent(null)
+                  } else {
+                    setEditError(res.message || t('calendar.updateFailed'))
+                  }
+                } catch (err) {
+                  console.error(err)
+                  setEditError(t('calendar.updateError'))
+                } finally {
+                  setSavingEvent(false)
+                }
+              }}
+            >
+              <div>
+                <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.titleLabel')}</label>
+                <Input value={editTitle} onChange={(e) => setEditTitle(e.target.value)} required />
+              </div>
               <div>
                 <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.description')}</label>
-                <p className="text-sm text-neutral-700 whitespace-pre-wrap">{selectedEvent.description}</p>
+                <textarea
+                  value={editDesc}
+                  onChange={(e) => setEditDesc(e.target.value)}
+                  placeholder={t('calendar.descriptionPlaceholder')}
+                  className="w-full rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-3 text-sm focus:outline-none focus:ring-1 focus:ring-primary min-h-[5rem]"
+                />
               </div>
-            )}
-            {selectedEvent.startTime && (
-              <div>
-                <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.time')}</label>
-                <p className="text-sm text-neutral-700">
-                  {new Date(selectedEvent.startTime).toLocaleString()} -{' '}
-                  {selectedEvent.endTime ? new Date(selectedEvent.endTime).toLocaleString() : ''}
-                </p>
-              </div>
-            )}
-            {selectedEvent.location && (
               <div>
                 <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.location')}</label>
-                <p className="text-sm text-neutral-700">{selectedEvent.location}</p>
+                <Input
+                  value={editLocation}
+                  onChange={(e) => setEditLocation(e.target.value)}
+                  placeholder={t('calendar.locationPlaceholder')}
+                />
               </div>
-            )}
-            
-            <div className="flex justify-end gap-2 pt-4 border-t border-neutral-100">
-              {!selectedEvent.isMock && selectedEvent.id ? (
+              <div className="grid grid-cols-2 gap-4">
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.startTime')}</label>
+                  <Input type="datetime-local" value={editStart} onChange={(e) => setEditStart(e.target.value)} required />
+                </div>
+                <div>
+                  <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.endTime')}</label>
+                  <Input type="datetime-local" value={editEnd} onChange={(e) => setEditEnd(e.target.value)} required />
+                </div>
+              </div>
+              <div>
+                <label className="text-xs font-semibold text-neutral-500 uppercase tracking-wider block mb-1">{t('calendar.category')}</label>
+                <select
+                  value={editCategoryId || ''}
+                  onChange={(e) => setEditCategoryId(e.target.value ? Number(e.target.value) : undefined)}
+                  className="w-full rounded-[var(--radius-card)] border border-[var(--color-border)] bg-[var(--color-surface)] p-2.5 text-sm focus:outline-none focus:ring-1 focus:ring-primary"
+                >
+                  <option value="">{t('common.none')}</option>
+                  {categories.map((c) => (
+                    <option key={c.categoryId} value={c.categoryId}>
+                      {c.name}
+                    </option>
+                  ))}
+                </select>
+              </div>
+              {editError && <p className="text-sm text-error">{editError}</p>}
+              <div className="flex flex-wrap justify-end gap-2 pt-4 border-t border-neutral-100">
                 <Button
                   variant="secondary"
                   size="sm"
-                  className="!bg-error/10 !border-error/50 !text-error hover:!bg-error/20"
+                  type="button"
+                  className="!bg-error/10 !border-error/50 !text-error hover:!bg-error/20 mr-auto"
                   onClick={async () => {
                     if (confirm(t('calendar.deleteConfirm'))) {
                       await workflowApi.deleteSchedule(selectedEvent.id)
@@ -567,12 +693,15 @@ export default function Calendar() {
                 >
                   {t('calendar.deleteEvent')}
                 </Button>
-              ) : null}
-              <Button variant="secondary" size="sm" onClick={() => setSelectedEvent(null)}>
-                {t('common.close')}
-              </Button>
-            </div>
-          </div>
+                <Button variant="secondary" size="sm" type="button" onClick={() => setSelectedEvent(null)}>
+                  {t('common.cancel')}
+                </Button>
+                <Button variant="primary" size="sm" type="submit" disabled={savingEvent}>
+                  {savingEvent ? t('calendar.saving') : t('calendar.saveChanges')}
+                </Button>
+              </div>
+            </form>
+          )}
         </Modal>
       )}
 

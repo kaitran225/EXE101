@@ -37,6 +37,7 @@ export const userNavItems: NavItem[] = [
   { to: '/shop', labelKey: 'nav.shop', icon: 'shop' },
   { to: '/meet-ai', labelKey: 'nav.togetherAi', icon: 'ai' },
   { to: '/support', labelKey: 'nav.support', icon: 'support' },
+  { to: '/feedback', labelKey: 'nav.feedback', icon: 'reports' },
 ]
 
 export const adminNavItems: NavItem[] = [
@@ -46,7 +47,9 @@ export const adminNavItems: NavItem[] = [
   { to: '/admin/social-rooms', labelKey: 'nav.admin.socialRooms', icon: 'rooms' },
   { to: '/admin/reports', labelKey: 'nav.admin.reports', icon: 'reports' },
   { to: '/admin/revenue', labelKey: 'nav.admin.revenue', icon: 'revenue' },
+  { to: '/admin/transactions', labelKey: 'nav.admin.transactions', icon: 'reports' },
   { to: '/admin/support', labelKey: 'nav.admin.support', icon: 'support' },
+  { to: '/admin/feedback', labelKey: 'nav.admin.feedback', icon: 'moderation' },
   { to: '/admin/billing', labelKey: 'nav.admin.billing', icon: 'shop' },
 ]
 
